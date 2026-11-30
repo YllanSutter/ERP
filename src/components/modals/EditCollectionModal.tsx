@@ -6,6 +6,8 @@ import EditableProperty from '@/components/fields/EditableProperty';
 import { toLocalDateInputValue, toTimeInputValue } from '@/lib/collectionTemplateDates';
 import * as Icons from 'lucide-react';
 import HistoryPanel from '@/components/history/HistoryPanel';
+import ViewSettingsPanel from '@/components/views/ViewSettingsPanel';
+import type { ViewDefinition } from '@/lib/views';
 
 interface EditCollectionModalProps {
   onClose: () => void;
@@ -15,12 +17,14 @@ interface EditCollectionModalProps {
   collections?: any[];
   views?: any[];
   activeViewId?: string | null;
-  onOpenViewSettings?: (viewId: string) => void;
+  initialTab?: string;
+  initialViewId?: string | null;
+  onUpdateView?: (viewId: string, updates: Record<string, unknown>) => void;
   onAddField?: (collectionId: string) => void;
   renderPluginSettings?: (collection: any, onChange: (changes: any) => void) => React.ReactNode;
 }
 
-const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSave, onDelete, collection, collections = [], views = [], activeViewId, onOpenViewSettings, onAddField, renderPluginSettings }) => {
+const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSave, onDelete, collection, collections = [], views = [], activeViewId, initialTab = 'general', initialViewId, onUpdateView, onAddField, renderPluginSettings }) => {
   const [pluginChanges, setPluginChanges] = useState<Record<string, any>>({});
   const [name, setName] = useState(collection.name);
   const [icon, setIcon] = useState(collection.icon || 'Database');
@@ -39,10 +43,12 @@ const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSa
     Array.isArray(collection.collectionTemplates) ? collection.collectionTemplates : []
   );
   const [activeTemplateId, setActiveTemplateId] = useState(() => collection.collectionTemplates?.[0]?.id || '');
-  const [activeTab, setActiveTab] = useState('general');
+  const [activeTab, setActiveTab] = useState(initialTab);
   const [selectedViewId, setSelectedViewId] = useState(() =>
-    views.some((view) => view.id === activeViewId) ? activeViewId || '' : views[0]?.id || ''
+    views.some((view) => view.id === initialViewId) ? initialViewId || '' :
+      views.some((view) => view.id === activeViewId) ? activeViewId || '' : views[0]?.id || ''
   );
+  const selectedView = views.find((view) => view.id === selectedViewId) as ViewDefinition | undefined;
 
   const handleSave = () => {
     onSave({ ...collection, ...pluginChanges, name, icon, color, isPrimary, defaultVisibleFieldIds, collectionTemplates });
@@ -85,6 +91,7 @@ const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSa
       <SettingsTabs value={activeTab} onValueChange={setActiveTab} label="Paramètres de la collection" navigation="sidebar"
         items={[
           { id: 'general', label: 'Général', icon: Icons.Settings2 },
+          { id: 'view', label: 'Vue', icon: Icons.Eye },
           { id: 'fields', label: 'Champs', icon: Icons.List },
           { id: 'templates', label: 'Templates', icon: Icons.Sparkles },
           ...(renderPluginSettings ? [{ id: 'plugins', label: 'Plugins', icon: Icons.Plug }] : []),
@@ -92,22 +99,6 @@ const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSa
         ]}>
         <SettingsTabContent value="general" scrollable>
           <div className="space-y-5">
-            {views.length > 0 && (
-              <FormField label="Accéder aux réglages d'une vue" hint="Passe directement aux réglages d'une vue de cette collection.">
-                <div className="flex items-center gap-2">
-                  <FormSelect value={selectedViewId} onChange={setSelectedViewId}
-                    options={views.map((view) => ({ value: view.id, label: view.name }))} />
-                  <Button type="button" variant="outline" size="sm" className="shrink-0"
-                    disabled={!selectedViewId || !onOpenViewSettings} onClick={() => {
-                      if (!selectedViewId || !onOpenViewSettings) return;
-                      handleSave();
-                      onOpenViewSettings(selectedViewId);
-                    }}>
-                    <Icons.Eye size={14} /> Ouvrir
-                  </Button>
-                </div>
-              </FormField>
-            )}
             <FormNameInput label="Nom" value={name} onChange={setName} icon={icon} onIconChange={setIcon}
               color={color} onColorChange={setColor} placeholder="Nom de la collection" />
             <div>
@@ -115,6 +106,44 @@ const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSa
               <FormHint className="mt-1 ml-6">Utilisée en priorité pour les créations rapides, par exemple depuis le calendrier.</FormHint>
             </div>
           </div>
+        </SettingsTabContent>
+        <SettingsTabContent value="view" scrollable>
+            <div className="space-y-4">
+              {views.length > 0 ? (
+                <FormField label="Vue à configurer" hint="Choisis une vue pour afficher et modifier ses paramètres ici.">
+                  <FormSelect value={selectedViewId} onChange={setSelectedViewId}
+                    options={views.map((view) => ({ value: view.id, label: view.name || 'Vue sans nom' }))} />
+                </FormField>
+              ) : (
+                <div role="status" className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
+                  Cette collection n’a pas encore de vue enregistrée. Crée une vue depuis la barre des vues pour la régler ici.
+                </div>
+              )}
+              {selectedView && (
+                <div className="rounded-xl border border-border/70 bg-background/30 p-3 sm:p-4">
+                  <div className="mb-4 flex min-w-0 items-center gap-2 border-b border-border/70 pb-3">
+                    <Icons.Eye size={16} className="shrink-0 text-primary" aria-hidden="true" />
+                    <div className="min-w-0">
+                      <h3 className="truncate text-sm font-semibold">Paramètres de la vue</h3>
+                      <p className="truncate text-xs text-muted-foreground">{selectedView.name || 'Vue sans nom'}</p>
+                    </div>
+                  </div>
+                  <ViewSettingsPanel
+                    view={selectedView}
+                    collection={collection}
+                    properties={collection.properties || []}
+                    collections={collections}
+                    views={{ [collection.id]: views }}
+                    onUpdate={(updates) => onUpdateView?.(selectedView.id, updates)}
+                  />
+                </div>
+              )}
+              {views.length > 0 && !selectedView && (
+                <div role="status" className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
+                  Sélectionne une vue pour afficher ses paramètres.
+                </div>
+              )}
+            </div>
         </SettingsTabContent>
         <SettingsTabContent value="fields" scrollable>
           <div className="mb-4 flex items-center justify-between gap-3">

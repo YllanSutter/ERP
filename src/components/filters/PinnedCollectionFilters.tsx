@@ -1,4 +1,4 @@
-import { Globe, PinOff, Plus, Settings2 } from 'lucide-react';
+import { Filter, Globe, PinOff, Settings2 } from 'lucide-react';
 import { useState } from 'react';
 import FilterModal from '@/components/modals/FilterModal';
 import { SettingsSheet, SettingsBody } from '@/components/ui/settings-panel';
@@ -7,6 +7,7 @@ import { COMPACT_OPERATOR_LABELS } from '@/components/modals/modalLib';
 import { getOrderedProperties } from '@/lib/filterUtils';
 import FilterValueDisplay from './FilterValueDisplay';
 import { IconButton } from '@/components/ui/icon-button';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 interface Props {
   collection: Collection;
@@ -45,7 +46,14 @@ export default function PinnedCollectionFilters({ collection, collections, canEd
         return (
           <div key={index} className="flex min-w-0 items-center gap-1.5 rounded-md border border-primary/25 bg-primary/5 px-2 py-0.5 text-xs">
             <Globe size={12} className="shrink-0 text-primary" aria-hidden="true" />
-            <span className="max-w-44 truncate font-medium" title={details}>{label}</span>
+            <TooltipProvider delayDuration={500}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="max-w-44 truncate font-medium">{label}</span>
+                </TooltipTrigger>
+                <TooltipContent className="z-[550] whitespace-pre-line">{details}</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
             <span className="text-muted-foreground">{COMPACT_OPERATOR_LABELS[filter.operator] ?? filter.operator}</span>
             {hasValue && property && (
               <FilterValueDisplay
@@ -78,7 +86,7 @@ export default function PinnedCollectionFilters({ collection, collections, canEd
       {canEdit && (
         <>
           <IconButton label="Ajouter un filtre global à la collection" className="h-7 w-7" onClick={() => setEditor('new')}>
-            <Plus size={15} />
+            <Filter size={15} />
           </IconButton>
           <SettingsSheet nested open={editor !== null} onOpenChange={(open) => { if (!open) setEditor(null); }}
             title={`Filtre global · ${collection.name}`} description="Ce filtre s’applique à toutes les vues de la collection.">

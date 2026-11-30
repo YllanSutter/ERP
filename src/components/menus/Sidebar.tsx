@@ -22,7 +22,6 @@ import {
   SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
-  SidebarMenuAction,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarTrigger,
@@ -30,6 +29,8 @@ import {
 } from '@/components/ui/sidebar';
 import { useAuth } from '@/auth/AuthProvider';
 import WorkspaceSwitcher from '@/components/menus/WorkspaceSwitcher';
+import { IconButton } from '@/components/ui/icon-button';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 interface SidebarProps {
   collections: any[];
@@ -221,15 +222,14 @@ const Sidebar: React.FC<SidebarProps> = ({
     return (
       <>
         {actions.map((action, idx) => (
-          <SidebarMenuAction
+          <IconButton
             key={`${action.title}-${idx}`}
             onClick={action.onClick}
-            title={action.title}
-            showOnHover
-            className={action.className}
+            label={action.title}
+            className={cn('absolute right-2 h-7 w-7 opacity-0 group-hover:opacity-100', action.className)}
           >
             {action.icon}
-          </SidebarMenuAction>
+          </IconButton>
         ))}
       </>
     );
@@ -240,7 +240,6 @@ const Sidebar: React.FC<SidebarProps> = ({
     icon: Icon,
     label,
     onClick,
-    title,
     active,
     right,
     iconClassName = 'text-neutral-500 dark:text-white',
@@ -252,7 +251,6 @@ const Sidebar: React.FC<SidebarProps> = ({
     icon: any;
     label: string;
     onClick: () => void;
-    title?: string;
     active?: boolean;
     right?: React.ReactNode;
     iconClassName?: string;
@@ -266,7 +264,6 @@ const Sidebar: React.FC<SidebarProps> = ({
           onClick();
           if (isMobile) setOpenMobile(false);
         }}
-        title={title || label}
         isActive={!!active}
         size="default"
         tooltip={label}
@@ -297,12 +294,19 @@ const Sidebar: React.FC<SidebarProps> = ({
         )}
         <div className={cn('flex items-center justify-between', collapsed ? 'justify-center' : '')}>
           {!collapsed && <div className="text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">Navigation</div>}
-          <SidebarTrigger
-            className="p-1 rounded hover:bg-accent text-muted-foreground hover:text-foreground"
-            title={collapsed ? 'D\u00e9plier' : 'Replier'}
-          >
-            {collapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
-          </SidebarTrigger>
+          <TooltipProvider delayDuration={500}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <SidebarTrigger
+                  className="p-1 rounded hover:bg-accent text-muted-foreground hover:text-foreground"
+                  aria-label={collapsed ? 'Déplier la navigation' : 'Replier la navigation'}
+                >
+                  {collapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
+                </SidebarTrigger>
+              </TooltipTrigger>
+              <TooltipContent className="z-[550]">{collapsed ? 'Déplier' : 'Replier'}</TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
         </div>
       </SidebarHeader>
 
@@ -313,13 +317,13 @@ const Sidebar: React.FC<SidebarProps> = ({
               label="Favoris"
               collapsed={collapsed}
               action={
-                <button
+                <IconButton
+                  label={expandedFavorites ? 'Réduire les favoris' : 'Déplier les favoris'}
                   onClick={() => setExpandedFavorites(!expandedFavorites)}
-                  className="p-1 rounded hover:bg-white/10 text-neutral-400 hover:text-black dark:hover:text-white"
-                  title={expandedFavorites ? 'Réduire' : 'Déplier'}
+                  className="h-7 w-7 p-1 rounded hover:bg-white/10 text-neutral-400 hover:text-black dark:hover:text-white"
                 >
                   {expandedFavorites ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                </button>
+                </IconButton>
               }
             />
 
@@ -365,13 +369,13 @@ const Sidebar: React.FC<SidebarProps> = ({
             label: 'Dashboards',
             className: 'mb-6',
             headerAction: (
-              <button
+              <IconButton
                 onClick={onCreateDashboard}
+                label="Nouveau dashboard"
                 className={sharedHeaderActionClass}
-                title="Nouveau dashboard"
               >
                 <Plus size={14} />
-              </button>
+              </IconButton>
             ),
             rows: visibleDashboards.map((db: any) => ({
               key: db.id,
@@ -407,14 +411,13 @@ const Sidebar: React.FC<SidebarProps> = ({
             label: 'Collections',
             className: '',
             headerAction: (
-              <button
+              <IconButton
                 onClick={onCreateCollection}
+                label="Nouvelle collection"
                 className={sharedHeaderActionClass}
-                title="Nouvelle collection"
-                aria-label="Nouvelle collection"
               >
                 <FolderPlus size={14} />
-              </button>
+              </IconButton>
             ),
             rows: visibleCollections.map((col: any) => {
               const IconComponent = (Icons as any)[col.icon] || Icons.Folder;

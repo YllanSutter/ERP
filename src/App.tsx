@@ -213,13 +213,13 @@ const App = () => {
   const [editingFilterIndex, setEditingFilterIndex] = useState<number | null>(null);
   const [showGroupModal, setShowGroupModal] = useState(false);
   const [showNewViewModal, setShowNewViewModal] = useState(false);
-  const [showEditViewModal, setShowEditViewModal] = useState(false);
-  const [editingViewId, setEditingViewId] = useState<string | null>(null);
   const [editingItem, setEditingItem] = useState<any>(null);
   const [steamExchangeTarget, setSteamExchangeTarget] = useState<{ collectionId: string; itemId: string; cancelOnly: boolean; receivedId?: string } | null>(null);
   const [editingProperty, setEditingProperty] = useState<any>(null);
   const [editingCollection, setEditingCollection] = useState<any>(null);
   const [showEditCollectionModal, setShowEditCollectionModal] = useState(false);
+  const [editCollectionInitialTab, setEditCollectionInitialTab] = useState('general');
+  const [editCollectionInitialViewId, setEditCollectionInitialViewId] = useState<string | null>(null);
   const [reopenCollectionSettingsId, setReopenCollectionSettingsId] = useState<string | null>(null);
   const [relationFilter, setRelationFilter] = useState<{ collectionId: string | null; ids: string[] }>({
     collectionId: null,
@@ -1063,9 +1063,13 @@ const App = () => {
                   setShowGroupModal(false);
                   setShowViewSettings(show);
                 }}
-                onOpenCollectionSettings={(collectionId) => {
+                onOpenCollectionSettings={(collectionId, viewId) => {
                   setShowViewSettings(false);
+                  setShowGroupModal(false);
+                  setShowFilterModal(false);
                   setEditingCollection(collections.find((entry) => entry.id === collectionId) || currentCollection);
+                  setEditCollectionInitialTab(viewId ? 'view' : 'general');
+                  setEditCollectionInitialViewId(viewId || null);
                   setShowEditCollectionModal(true);
                 }}
                 onToggleFieldVisibility={viewHooks.toggleFieldVisibility}
@@ -1115,8 +1119,14 @@ const App = () => {
                   setViewVisibilityTarget({ viewId, collectionId: activeCollection });
                 }}
                 onEditView={(viewId: string) => {
-                  setEditingViewId(viewId);
-                  setShowEditViewModal(true);
+                  setShowViewSettings(false);
+                  setShowGroupModal(false);
+                  setShowFilterModal(false);
+                  setActiveView(viewId);
+                  setEditingCollection(currentCollection);
+                  setEditCollectionInitialTab('view');
+                  setEditCollectionInitialViewId(viewId);
+                  setShowEditCollectionModal(true);
                 }}
                 onDuplicateView={(viewId: string) => {
                   viewHooks.duplicateView(viewId);
@@ -1188,6 +1198,8 @@ const App = () => {
                       setShowGroupModal(false);
                       setShowFilterModal(false);
                       setEditingCollection(collections.find((entry) => entry.id === collectionId) || currentCollection);
+                      setEditCollectionInitialTab('general');
+                      setEditCollectionInitialViewId(null);
                       setShowEditCollectionModal(true);
                     }}
                     collection={currentCollection}
@@ -1394,13 +1406,20 @@ const App = () => {
           onClose={() => {
             setShowEditCollectionModal(false);
             setEditingCollection(null);
+            setEditCollectionInitialTab('general');
+            setEditCollectionInitialViewId(null);
           }}
           onSave={(updatedCollection) => {
             collectionHooks.updateCollection(updatedCollection);
             setShowEditCollectionModal(false);
+            setEditingCollection(null);
+            setEditCollectionInitialTab('general');
+            setEditCollectionInitialViewId(null);
           }}
           onAddField={(collectionId) => {
             setReopenCollectionSettingsId(collectionId);
+            setEditCollectionInitialTab('fields');
+            setEditCollectionInitialViewId(null);
             setActiveCollection(collectionId);
             setEditingProperty(null);
             setShowPropertyModal(true);
@@ -1413,13 +1432,9 @@ const App = () => {
           collections={collections}
           views={sessionViews[editingCollection.id] || []}
           activeViewId={activeCollection === editingCollection.id ? activeView : null}
-          onOpenViewSettings={(viewId) => {
-            setShowEditCollectionModal(false);
-            setEditingCollection(null);
-            setActiveCollection(editingCollection.id);
-            setActiveView(viewId);
-            setShowViewSettings(true);
-          }}
+          initialTab={editCollectionInitialTab}
+          initialViewId={editCollectionInitialViewId}
+          onUpdateView={(viewId, updates) => viewHooks.updateView(viewId, updates)}
           collection={editingCollection}
         /></Suspense>
       )}
@@ -1578,26 +1593,6 @@ const App = () => {
             if (!type) return;
             viewHooks.addView(name, type, config);
             setShowNewViewModal(false);
-          }}
-        /></Suspense>
-      )}
-      {showEditViewModal && editingViewId && (
-        <Suspense fallback={<div role="status">Chargement…</div>}><NewViewModal
-          collection={currentCollection}
-          availableViews={currentCollection ? (views[currentCollection.id] || []) : []}
-          collections={collections}
-          allViews={views}
-          view={(views[activeCollection || ''] || []).find((v: any) => v.id === editingViewId)}
-          mode="edit"
-          onClose={() => {
-            setShowEditViewModal(false);
-            setEditingViewId(null);
-          }}
-          onSave={(updates) => {
-            if (!editingViewId) return;
-            viewHooks.updateView(editingViewId, updates);
-            setShowEditViewModal(false);
-            setEditingViewId(null);
           }}
         /></Suspense>
       )}

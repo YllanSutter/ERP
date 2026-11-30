@@ -20,8 +20,6 @@ import * as Icons from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getViewRegistrations } from '@/lib/views';
 import { SettingsSheet, SettingsTabs, SettingsTabContent } from '@/components/ui/settings-panel';
-import ViewSettingsPanel from '@/components/views/ViewSettingsPanel';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import ShinyButton from '@/components/ui/ShinyButton';
 import { ToolbarButton } from '@/components/ui/toolbar-button';
 import { IconButton } from '@/components/ui/icon-button';
@@ -34,6 +32,7 @@ import { COMPACT_OPERATOR_LABELS, getOrderedProperties } from '@/components/moda
 import FilterValueDisplay from '@/components/filters/FilterValueDisplay';
 import { useCanEdit } from '@/lib/hooks/useCanEdit';
 import { useAuth } from '@/auth/AuthProvider';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import {
   ContextMenu,
   ContextMenuContent,
@@ -81,7 +80,7 @@ interface ViewToolbarProps {
   onManageViewVisibility: (viewId: string) => void;
   onEditView: (viewId: string) => void;
   onUpdateCollectionVisibleFields: (collectionId: string, visibleFieldIds: string[]) => void;
-  onOpenCollectionSettings: (collectionId: string) => void;
+  onOpenCollectionSettings: (collectionId: string, viewId?: string) => void;
   onDuplicateView: (viewId: string) => void;
   onOpenItemFromSearch: (collection: any, item: any) => void;
   /** Met à jour les groupes de champs de la vue courante */
@@ -134,7 +133,7 @@ const ViewToolbar: React.FC<ViewToolbarProps> = ({
   onOpenCollectionSettings,
 }) => {
   const isLayout = currentViewConfig?.type === 'layout';
-  const [settingsTab, setSettingsTab] = useState('settings');
+  const [settingsTab, setSettingsTab] = useState('filters');
   const activeSettingsTab = viewSettingsSection ?? settingsTab;
   const openSettingsTab = (tab: string) => {
     setSettingsTab(tab);
@@ -261,29 +260,22 @@ const ViewToolbar: React.FC<ViewToolbarProps> = ({
 
       <div className="flex min-w-0 items-center gap-2 flex-wrap">
         <div role="group" aria-label="Réglages et filtres" className="flex shrink-0 items-center gap-0.5 rounded-lg border border-black/10 bg-black/[0.02] p-1 dark:border-white/10 dark:bg-white/[0.03]">
-        <ToolbarButton
-          type="button"
-          onClick={() => openSettingsTab('settings')}
-          active={showViewSettings || Boolean(viewSettingsSection)}
-          size="icon"
-          title="Paramètres de la vue"
-          aria-label="Paramètres de la vue"
-          disabled={!currentViewConfig}
+        <IconButton
+          label="Réglages de la vue"
+          onClick={() => currentCollection && onOpenCollectionSettings(currentCollection.id, activeView || undefined)}
+          disabled={!currentViewConfig || !currentCollection}
+          className="h-8 w-8 rounded-md"
         >
           <Settings size={14} />
-        </ToolbarButton>
-        <ToolbarButton
-          type="button"
-          size="sm"
+        </IconButton>
+        <IconButton
+          label="Filtres"
           onClick={() => openSettingsTab('filters')}
-          active={(showViewSettings || Boolean(viewSettingsSection)) && activeSettingsTab === 'filters'}
-          title="Filtres"
-          aria-label="Filtres"
           disabled={!currentViewConfig}
+          className={cn('h-8 w-8 rounded-md', (showViewSettings || Boolean(viewSettingsSection)) && activeSettingsTab === 'filters' && 'bg-accent text-accent-foreground')}
         >
           <Filter size={14} />
-          <span>Filtres</span>
-        </ToolbarButton>
+        </IconButton>
         </div>
           {relationFilter.collectionId === activeCollection && relationFilter.ids.length > 0 && (
             <motion.div
@@ -322,7 +314,6 @@ const ViewToolbar: React.FC<ViewToolbarProps> = ({
                     }}
                     active={isActiveType}
                     aria-pressed={isActiveType}
-                    title={isActiveType ? `${meta.label} · ${activeTypeView?.name || ''}` : meta.label}
                     aria-label={`${meta.label} : ${activeTypeView?.name || ''}`}
                     aria-expanded={typeViews.length > 1 ? openViewsMenu === meta.type : undefined}
                     aria-controls={typeViews.length > 1 ? `views-${meta.type}` : undefined}
@@ -356,7 +347,6 @@ const ViewToolbar: React.FC<ViewToolbarProps> = ({
                                 }}
                                 variant={isActive ? 'secondary' : 'ghost'}
                                 size="sm"
-                                title={view.name}
                                 className={cn(
                                   'h-auto w-full min-w-0 justify-start px-2 py-1 text-left text-xs transition-all',
                                   isActive
@@ -410,30 +400,21 @@ const ViewToolbar: React.FC<ViewToolbarProps> = ({
                 </div>
               );
             })}
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <IconButton
-                    onClick={() => canEdit && onShowNewViewModal()}
-                    label="Ajouter une vue"
-                    className={
-                      'h-6 w-6 rounded-full border transition-all ' +
-                      (!canEdit
-                        ? 'opacity-60 pointer-events-none bg-black/5 dark:bg-white/5 text-neutral-400 border-black/10 dark:border-white/10'
-                        : 'bg-black/5 dark:bg-white/5 text-neutral-700 dark:text-neutral-300 border-black/10 dark:border-white/10 hover:bg-white/10')
-                    }
-                  >
-                    <span className="relative inline-flex size-4 items-center justify-center" aria-hidden="true">
-                      <Icons.Eye size={14} />
-                      <Plus size={8} className="absolute -right-1 -top-1 rounded-full bg-background" strokeWidth={3} />
-                    </span>
-                  </IconButton>
-                </TooltipTrigger>
-                <TooltipContent side="top" align="center">
-                  Ajouter une vue
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
+            <IconButton
+              onClick={() => canEdit && onShowNewViewModal()}
+              label="Ajouter une vue"
+              className={
+                'h-6 w-6 rounded-full border transition-all ' +
+                (!canEdit
+                  ? 'opacity-60 pointer-events-none bg-black/5 dark:bg-white/5 text-neutral-400 border-black/10 dark:border-white/10'
+                  : 'bg-black/5 dark:bg-white/5 text-neutral-700 dark:text-neutral-300 border-black/10 dark:border-white/10 hover:bg-white/10')
+              }
+            >
+              <span className="relative inline-flex size-4 items-center justify-center" aria-hidden="true">
+                <Icons.Eye size={14} />
+                <Plus size={8} className="absolute -right-1 -top-1 rounded-full bg-background" strokeWidth={3} />
+              </span>
+            </IconButton>
         </div>
       
         <div className="flex min-w-0 items-center gap-2 flex-wrap">
@@ -474,13 +455,13 @@ const ViewToolbar: React.FC<ViewToolbarProps> = ({
       {currentViewConfig && (
                 <SettingsSheet open={showViewSettings || Boolean(viewSettingsSection)}
                   onOpenChange={(open) => { if (!open) onSetShowViewSettings(false); }}
-                  title="Réglages de la vue" description={currentViewConfig?.name}>
-                    <SettingsTabs value={activeSettingsTab} onValueChange={openSettingsTab} label="Réglages de la vue"
+                  title="Options de la vue" description={currentViewConfig?.name}>
+                    <SettingsTabs value={activeSettingsTab} onValueChange={openSettingsTab} label="Options de la vue"
                       items={[
                         { id: 'filters', label: 'Filtres', icon: Filter },
                         { id: 'groups', label: 'Groupage', icon: Layers },
                         ...(['table', 'kanban'].includes(currentViewConfig.type) ? [{ id: 'totals', label: 'Totaux', icon: Icons.Sigma }] : []),
-                        { id: 'settings', label: 'Paramètres', icon: Settings },
+                        { id: 'settings', label: 'Affichage', icon: Layout },
                       ]}>
                       <SettingsTabContent value="filters" scrollable>
                         <p className="px-1 py-2 text-xs text-muted-foreground">{currentViewConfig.temporaryRelationView ? 'Vue temporaire : les filtres épinglés de la collection ne sont pas appliqués.' : 'Les règles ci-dessous se combinent. Les filtres globaux restent accessibles à côté du titre de la collection.'}</p>
@@ -503,9 +484,23 @@ const ViewToolbar: React.FC<ViewToolbarProps> = ({
                                   >
                                     <span className="flex min-w-0 items-center gap-1.5">
                                       {sourceCollection?.name && (
-                                        <span className="max-w-[120px] truncate text-[11px] font-medium" style={{ color: accentColor }} title={sourceCollection.name}>{sourceCollection.name}</span>
+                                        <TooltipProvider delayDuration={500}>
+                                          <Tooltip>
+                                            <TooltipTrigger asChild>
+                                              <span className="max-w-[120px] truncate text-[11px] font-medium" style={{ color: accentColor }}>{sourceCollection.name}</span>
+                                            </TooltipTrigger>
+                                            <TooltipContent className="z-[550]">{sourceCollection.name}</TooltipContent>
+                                          </Tooltip>
+                                        </TooltipProvider>
                                       )}
-                                      <span className="max-w-[130px] truncate font-medium" title={sourceProp?.name || 'Champ'}>{sourceProp?.name || 'Champ'}</span>
+                                      <TooltipProvider delayDuration={500}>
+                                        <Tooltip>
+                                          <TooltipTrigger asChild>
+                                            <span className="max-w-[130px] truncate font-medium">{sourceProp?.name || 'Champ'}</span>
+                                          </TooltipTrigger>
+                                          <TooltipContent className="z-[550]">{sourceProp?.name || 'Champ'}</TooltipContent>
+                                        </Tooltip>
+                                      </TooltipProvider>
                                       <span className="rounded-full bg-black/5 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-neutral-600 dark:bg-white/10 dark:text-neutral-300">
                                         {COMPACT_OPERATOR_LABELS[filter.operator] || filter.operator}
                                       </span>
@@ -590,17 +585,6 @@ const ViewToolbar: React.FC<ViewToolbarProps> = ({
                         <ViewTotalsSettings collections={collections} items={currentCollection.items || []} view={currentViewConfig} properties={orderedProperties.filter((property: any) => canViewFieldFn(property.id))} onUpdate={onUpdateViewConfig} />
                       </SettingsTabContent>}
                       <SettingsTabContent value="settings" scrollable>
-                  <ViewSettingsPanel
-                    view={currentViewConfig}
-                    collection={currentCollection}
-                    properties={orderedProperties}
-                    collections={collections}
-                    views={{ ...(allViews || {}), [currentCollection.id]: currentViews }}
-                    onUpdate={onUpdateViewConfig}
-                    onSelectView={onSetActiveView}
-                    onOpenCollectionSettings={() => onOpenCollectionSettings(currentCollection.id)}
-                  />
-                  <div className="my-5 border-t border-border" />
                   <div className="flex items-center justify-between mb-3">
                     <h4 className="text-sm font-semibold text-black dark:text-white">Colonnes visibles</h4>
                     <div className="flex items-center gap-2">
@@ -608,7 +592,6 @@ const ViewToolbar: React.FC<ViewToolbarProps> = ({
                         <ToolbarButton
                           onClick={onShowNewPropertyModal}
                           className="h-auto px-2 py-1 text-neutral-500 dark:text-neutral-400 hover:text-black dark:hover:text-white"
-                          title="Ajouter une propriété"
                         >
                           <Plus size={12} />
                           Propriété
@@ -812,7 +795,7 @@ const ViewToolbar: React.FC<ViewToolbarProps> = ({
                                   variant="ghost"
                                   size="sm"
                                   className="h-auto flex-1 justify-start truncate p-0 text-left text-xs font-medium text-neutral-700 hover:text-black dark:text-neutral-300 dark:hover:text-white"
-                                  title="Cliquer pour renommer"
+                                  aria-label={`Renommer le groupe ${group.label}`}
                                 >
                                   {group.label}
                                 </Button>
