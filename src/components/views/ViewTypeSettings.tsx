@@ -26,21 +26,31 @@ const SettingsSelect: React.FC<{
 );
 
 
-export const TableViewSettings: React.FC<ViewSettingsProps> = ({ view, onUpdate }) => (
-  <div className="grid gap-2 sm:grid-cols-2">
-    <SettingsSelect
-      label="Affichage des groupes"
-      value={typeof view.groupDisplayMode === 'string' ? view.groupDisplayMode : 'accordion'}
-      options={[
-        { value: 'accordion', label: 'Accordéon' },
-        { value: 'columns', label: 'Colonnes' },
-        { value: 'tabs', label: 'Onglets' },
-        { value: 'select', label: 'Sélecteur' },
-      ]}
-      onChange={(value) => onUpdate({ groupDisplayMode: value })}
-    />
-  </div>
-);
+export const TableViewSettings: React.FC<ViewSettingsProps> = ({ view, onUpdate }) => {
+  const groupedFieldIds = Array.isArray(view.groups) ? view.groups : [];
+
+  return (
+    <div className="grid gap-2 sm:grid-cols-2">
+      <SettingsSelect
+        label="Affichage des groupes"
+        value={typeof view.groupDisplayMode === 'string' ? view.groupDisplayMode : 'accordion'}
+        options={[
+          { value: 'accordion', label: 'Accordéon' },
+          { value: 'columns', label: 'Colonnes' },
+          { value: 'tabs', label: 'Onglets' },
+          { value: 'select', label: 'Sélecteur' },
+        ]}
+        onChange={(value) => onUpdate({
+          groupDisplayMode: value,
+          // The group modal stores a mode per grouped field, which takes
+          // precedence over the view default in the renderer. Update those
+          // overrides too so this view-level control has an effect.
+          groupDisplayModes: Object.fromEntries(groupedFieldIds.map((fieldId: string) => [fieldId, value])),
+        })}
+      />
+    </div>
+  );
+};
 
 export const CardsViewSettings: React.FC<ViewSettingsProps> = (props) => (
   <CardsSettingsContent {...props} />

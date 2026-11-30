@@ -245,6 +245,8 @@ const NewItemModal: React.FC<NewItemModalProps> = ({
   const [itemTab, setItemTab] = useState('general');
   const [activeFieldGroupId, setActiveFieldGroupId] = useState('');
   const [fieldSearch, setFieldSearch] = useState('');
+  const [fieldSearchOpen, setFieldSearchOpen] = useState(false);
+  const fieldSearchInputRef = useRef<HTMLInputElement>(null);
   const [validationAttempted, setValidationAttempted] = useState(false);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [pdfPopoverOpen, setPdfPopoverOpen] = useState(false);
@@ -255,6 +257,10 @@ const NewItemModal: React.FC<NewItemModalProps> = ({
     setFieldSearch('');
     setValidationAttempted(false);
   }, [selectedCollectionId]);
+
+  React.useEffect(() => {
+    if (fieldSearchOpen) fieldSearchInputRef.current?.focus();
+  }, [fieldSearchOpen]);
 
   const showActionToast = React.useCallback((message: string) => {
     if (actionToastTimeoutRef.current !== null) {
@@ -1501,10 +1507,61 @@ const NewItemModal: React.FC<NewItemModalProps> = ({
                 </PopoverContent>
               </Popover>
             )}
+            {!fieldSearchOpen && (
+              <button
+                type="button"
+                onClick={() => {
+                  setItemTab('details');
+                  setFieldSearchOpen(true);
+                }}
+                className="p-2 rounded-lg text-muted-foreground transition-all hover:bg-muted/50 hover:text-foreground"
+                title="Rechercher un champ"
+                aria-label="Rechercher un champ"
+              >
+                <Icons.Search size={16} />
+              </button>
+            )}
+            {fieldSearchOpen && (
+              <label className="relative flex h-9 w-[min(16rem,45vw)] items-center gap-2 rounded-lg border border-border bg-background/80 px-2.5 focus-within:ring-2 focus-within:ring-brand-500/40">
+                <Icons.Search size={14} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+                <input
+                  ref={fieldSearchInputRef}
+                  type="search"
+                  value={fieldSearch}
+                  onChange={event => setFieldSearch(event.target.value)}
+                  onKeyDown={event => {
+                    if (event.key === 'Escape') {
+                      event.preventDefault();
+                      setFieldSearch('');
+                      setFieldSearchOpen(false);
+                    }
+                  }}
+                  placeholder="Rechercher un champ…"
+                  aria-label="Rechercher un champ"
+                  className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+                />
+                {fieldSearch && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFieldSearch('');
+                      fieldSearchInputRef.current?.focus();
+                    }}
+                    className="shrink-0 rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                    aria-label="Effacer la recherche"
+                    title="Effacer la recherche"
+                  >
+                    <Icons.X size={14} />
+                  </button>
+                )}
+              </label>
+            )}
             <button
               onClick={onClose}
+              type="button"
               className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-all ml-1"
               title="Fermer"
+              aria-label="Fermer"
             >
               <svg width="13" height="13" viewBox="0 0 13 13" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M1 1L12 12M12 1L1 12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"/>
@@ -1664,17 +1721,6 @@ const NewItemModal: React.FC<NewItemModalProps> = ({
 
               return (
                 <div className="grid grid-cols-1 items-start gap-6">
-                  <label className="relative block max-w-md">
-                    <Icons.Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-                    <input
-                      type="search"
-                      value={fieldSearch}
-                      onChange={event => setFieldSearch(event.target.value)}
-                      placeholder="Rechercher un champ…"
-                      aria-label="Rechercher un champ"
-                      className="w-full rounded-lg border border-border bg-background/70 py-2 pl-9 pr-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40"
-                    />
-                  </label>
                   {/* Champs non-groupés */}
                   {ungroupedProps.length > 0 && !activeItemTab.startsWith('group:') && (
                     <SettingsSection ruled appearance="plain" icon={Icons.List} title={activeItemTab === 'details' ? 'Général' : 'Informations'}>

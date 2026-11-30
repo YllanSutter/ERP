@@ -1063,6 +1063,11 @@ const App = () => {
                   setShowGroupModal(false);
                   setShowViewSettings(show);
                 }}
+                onOpenCollectionSettings={(collectionId) => {
+                  setShowViewSettings(false);
+                  setEditingCollection(collections.find((entry) => entry.id === collectionId) || currentCollection);
+                  setShowEditCollectionModal(true);
+                }}
                 onToggleFieldVisibility={viewHooks.toggleFieldVisibility}
                 onUpdateViewFieldOrder={viewHooks.updateViewFieldOrder}
                 onSetTotalField={(fieldId: string, totalType: string | null) => {
@@ -1178,6 +1183,13 @@ const App = () => {
                     activeCollectionId={activeCollection}
                     properties={orderedProperties}
                     onUpdateView={(updates) => viewHooks.updateView(activeViewConfig.id, updates)}
+                    onOpenCollectionSettings={(collectionId: string) => {
+                      setShowViewSettings(false);
+                      setShowGroupModal(false);
+                      setShowFilterModal(false);
+                      setEditingCollection(collections.find((entry) => entry.id === collectionId) || currentCollection);
+                      setShowEditCollectionModal(true);
+                    }}
                     collection={currentCollection}
                     items={filteredItems}
                     favoriteItemIds={favorites.items}
@@ -1399,6 +1411,15 @@ const App = () => {
           }}
           renderPluginSettings={(collection, onChange) => <SteamCollectionSettings collection={collection} collections={collections} onChange={onChange} />}
           collections={collections}
+          views={sessionViews[editingCollection.id] || []}
+          activeViewId={activeCollection === editingCollection.id ? activeView : null}
+          onOpenViewSettings={(viewId) => {
+            setShowEditCollectionModal(false);
+            setEditingCollection(null);
+            setActiveCollection(editingCollection.id);
+            setActiveView(viewId);
+            setShowViewSettings(true);
+          }}
           collection={editingCollection}
         /></Suspense>
       )}

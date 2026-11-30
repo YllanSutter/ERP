@@ -45,6 +45,7 @@ export interface ViewRendererProps extends ViewRenderContext {
   onNavigateToCollection?: (collectionId: string, linkedIds?: string[]) => void;
   onShowNewItemModal?: (prefill?: Record<string, unknown>) => void;
   onShowNewItemModalForCollection?: (collection: Collection, item?: Item) => void;
+  onOpenCollectionSettings?: (collectionId: string) => void;
   [key: string]: unknown;
 }
 

@@ -15,7 +15,6 @@ import {
   X,
   Settings,
   Calendar as CalendarIcon,
-  Zap
 } from 'lucide-react';
 import * as Icons from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -82,6 +81,7 @@ interface ViewToolbarProps {
   onManageViewVisibility: (viewId: string) => void;
   onEditView: (viewId: string) => void;
   onUpdateCollectionVisibleFields: (collectionId: string, visibleFieldIds: string[]) => void;
+  onOpenCollectionSettings: (collectionId: string) => void;
   onDuplicateView: (viewId: string) => void;
   onOpenItemFromSearch: (collection: any, item: any) => void;
   /** Met à jour les groupes de champs de la vue courante */
@@ -112,7 +112,6 @@ const ViewToolbar: React.FC<ViewToolbarProps> = ({
   onShowGroupModal,
   onShowNewPropertyModal,
   onShowNewItemModal,
-  onQuickCreateItem,
   onSetShowViewSettings,
   onToggleFieldVisibility,
   onUpdateViewFieldOrder,
@@ -132,6 +131,7 @@ const ViewToolbar: React.FC<ViewToolbarProps> = ({
   onUpdateFieldGroups,
   onUpdateFieldGroupsLayout,
   onUpdateViewConfig,
+  onOpenCollectionSettings,
 }) => {
   const isLayout = currentViewConfig?.type === 'layout';
   const [settingsTab, setSettingsTab] = useState('settings');
@@ -209,10 +209,19 @@ const ViewToolbar: React.FC<ViewToolbarProps> = ({
     IconComponent = (Icons as any)[currentCollection.icon];
   }
 
-  const newItemLabel = currentCollection?.name ? `Nouveau ${currentCollection.name}` : 'Nouvel élément';
-
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [openViewsMenu, setOpenViewsMenu] = useState<string | null>(null);
+  React.useEffect(() => {
+    if (!openViewsMenu) return;
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      const target = event.target;
+      const menuRoot = target instanceof Element ? target.closest('[data-view-menu-root]') as HTMLElement | null : null;
+      if (menuRoot?.dataset.viewMenuRoot !== openViewsMenu) setOpenViewsMenu(null);
+    };
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    return () => document.removeEventListener('pointerdown', closeOnOutsideClick);
+  }, [openViewsMenu]);
   // État pour la gestion des groupes de champs dans le panneau Paramètres
   const [newGroupLabel, setNewGroupLabel] = useState('');
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
@@ -251,7 +260,7 @@ const ViewToolbar: React.FC<ViewToolbarProps> = ({
     >
 
       <div className="flex min-w-0 items-center gap-2 flex-wrap">
-        <div className="flex shrink-0 items-center gap-0.5">
+        <div role="group" aria-label="Réglages et filtres" className="flex shrink-0 items-center gap-0.5 rounded-lg border border-black/10 bg-black/[0.02] p-1 dark:border-white/10 dark:bg-white/[0.03]">
         <ToolbarButton
           type="button"
           onClick={() => openSettingsTab('settings')}
@@ -265,14 +274,15 @@ const ViewToolbar: React.FC<ViewToolbarProps> = ({
         </ToolbarButton>
         <ToolbarButton
           type="button"
-          size="icon"
+          size="sm"
           onClick={() => openSettingsTab('filters')}
           active={(showViewSettings || Boolean(viewSettingsSection)) && activeSettingsTab === 'filters'}
-          title="Filtres de la vue"
-          aria-label="Filtres de la vue"
+          title="Filtres"
+          aria-label="Filtres"
           disabled={!currentViewConfig}
         >
           <Filter size={14} />
+          <span>Filtres</span>
         </ToolbarButton>
         </div>
           {relationFilter.collectionId === activeCollection && relationFilter.ids.length > 0 && (
@@ -288,28 +298,46 @@ const ViewToolbar: React.FC<ViewToolbarProps> = ({
             </motion.div>
           )}
 
-        <div className="inline-flex min-w-0 max-w-full shrink flex-wrap rounded-full bg-white/5 p-1 border border-black/10 dark:border-white/10">
+        <div role="group" aria-label="Choisir une vue" className="inline-flex min-w-0 max-w-full shrink flex-wrap rounded-full border border-black/10 bg-white/5 p-1 dark:border-white/10">
           {viewTypeMeta
             .filter((meta) => (viewsByType.get(meta.type) || []).length > 0)
             .map((meta) => {
               const Icon = meta.icon;
               const typeViews = viewsByType.get(meta.type) || [];
               const isActiveType = typeViews.some((v: any) => v.id === activeView);
-              const firstViewId = typeViews[0]?.id || null;
+              const activeTypeView = typeViews.find((view: any) => view.id === activeView) || typeViews[0];
+              const displayedLabel = isActiveType && typeViews.length > 1
+                ? activeTypeView?.name || meta.label
+                : meta.label;
               return (
-                <div key={meta.type} className="relative group">
+                <div key={meta.type} data-view-menu-root={meta.type} className="relative group">
                   <ToolbarButton
                     type="button"
                     onClick={() => {
-                      if (firstViewId) onSetActiveView(firstViewId);
+                      if (typeViews.length > 1) {
+                        setOpenViewsMenu((open) => open === meta.type ? null : meta.type);
+                        return;
+                      }
+                      if (activeTypeView?.id) onSetActiveView(activeTypeView.id);
                     }}
                     active={isActiveType}
-                    className="h-auto rounded-full px-3 py-1"
+                    aria-pressed={isActiveType}
+                    title={isActiveType ? `${meta.label} · ${activeTypeView?.name || ''}` : meta.label}
+                    aria-label={`${meta.label} : ${activeTypeView?.name || ''}`}
+                    aria-expanded={typeViews.length > 1 ? openViewsMenu === meta.type : undefined}
+                    aria-controls={typeViews.length > 1 ? `views-${meta.type}` : undefined}
+                    className="h-auto max-w-48 rounded-full px-3 py-1"
                   >
                     <Icon size={12} />
-                    {meta.label}
+                    <span className="truncate">{displayedLabel}</span>
+                    {typeViews.length > 1 && <Icons.ChevronDown size={12} className="shrink-0 opacity-60" />}
                   </ToolbarButton>
-                  <div className="absolute left-0 top-full min-w-[220px] rounded-xl border border-black/10 dark:border-white/10 bg-background dark:bg-neutral-950/95 p-2 shadow-xl backdrop-blur z-20 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto">
+                  <div id={`views-${meta.type}`} className={cn(
+                    'absolute left-0 top-full z-20 min-w-[220px] max-w-[min(20rem,calc(100vw-2rem))] rounded-xl border border-black/10 bg-background p-2 shadow-xl backdrop-blur transition-opacity dark:border-white/10 dark:bg-neutral-950/95',
+                    openViewsMenu === meta.type
+                      ? 'pointer-events-auto opacity-100'
+                      : 'pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100'
+                  )}>
                     {/* <div className="text-[11px] uppercase tracking-wide text-neutral-500 mb-1 px-2">
                       {meta.label}
                     </div> */}
@@ -322,17 +350,24 @@ const ViewToolbar: React.FC<ViewToolbarProps> = ({
                             <ContextMenuTrigger asChild>
                               <Button
                                 type="button"
-                                onClick={() => onSetActiveView(view.id)}
+                                onClick={() => {
+                                  onSetActiveView(view.id);
+                                  setOpenViewsMenu(null);
+                                }}
                                 variant={isActive ? 'secondary' : 'ghost'}
                                 size="sm"
+                                title={view.name}
                                 className={cn(
-                                  'h-auto w-full justify-start px-2 py-1 text-left text-xs transition-all',
+                                  'h-auto w-full min-w-0 justify-start px-2 py-1 text-left text-xs transition-all',
                                   isActive
                                     ? 'bg-brand-500/20 text-neutral-600 dark:text-brand-100 border border-brand-400/30'
                                     : 'dark:text-neutral-300 text-neutral-700 hover:bg-white/10 dark:hover:bg-black/10'
                                 )}
                               >
-                                <span>{isFavorite && <span className="text-brand-500">★ </span>}{view.name}</span>
+                                <span className="flex min-w-0 items-center gap-1.5">
+                                  {isActive && <Icons.Check size={12} className="shrink-0 text-brand-500" aria-hidden="true" />}
+                                  <span className="truncate">{isFavorite && <span className="text-brand-500">★ </span>}{view.name}</span>
+                                </span>
                               </Button>
                             </ContextMenuTrigger>
                             <ContextMenuContent className="min-w-[200px]">
@@ -380,7 +415,7 @@ const ViewToolbar: React.FC<ViewToolbarProps> = ({
                 <TooltipTrigger asChild>
                   <IconButton
                     onClick={() => canEdit && onShowNewViewModal()}
-                    label="Nouvelle vue"
+                    label="Ajouter une vue"
                     className={
                       'h-6 w-6 rounded-full border transition-all ' +
                       (!canEdit
@@ -388,18 +423,21 @@ const ViewToolbar: React.FC<ViewToolbarProps> = ({
                         : 'bg-black/5 dark:bg-white/5 text-neutral-700 dark:text-neutral-300 border-black/10 dark:border-white/10 hover:bg-white/10')
                     }
                   >
-                    <Plus size={14} />
+                    <span className="relative inline-flex size-4 items-center justify-center" aria-hidden="true">
+                      <Icons.Eye size={14} />
+                      <Plus size={8} className="absolute -right-1 -top-1 rounded-full bg-background" strokeWidth={3} />
+                    </span>
                   </IconButton>
                 </TooltipTrigger>
                 <TooltipContent side="top" align="center">
-                  Nouvelle vue
+                  Ajouter une vue
                 </TooltipContent>
               </Tooltip>
             </TooltipProvider>
         </div>
       
         <div className="flex min-w-0 items-center gap-2 flex-wrap">
-          <div className="flex min-w-0 items-center gap-2 flex-wrap">
+          <div role="group" aria-label="Rechercher ou créer un objet" className="flex min-w-0 items-center gap-2 flex-wrap rounded-lg border border-black/10 bg-black/[0.02] p-1 dark:border-white/10 dark:bg-white/[0.03]">
             <Button variant="outline" onClick={() => setIsSearchOpen(true)}
               className="h-9 w-[min(16rem,calc(100vw-7rem))] max-w-full justify-start text-xs text-muted-foreground">
               <Icons.Search size={14} />
@@ -418,42 +456,16 @@ const ViewToolbar: React.FC<ViewToolbarProps> = ({
                   }} />
               </CommandList>
             </CommandDialog>
-            <TooltipProvider>
-              <div className="flex items-center gap-2">
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <motion.button
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      onClick={() => canEdit && onShowNewItemModal()}
-                      className="px-3 py-2 rounded-lg lg:text-sm text-xs font-medium bg-gray-100 dark:bg-white/10 text-neutral-600 dark:text-neutral-200 hover:bg-white/10 duration-300 transition-all"
-                      disabled={!canEdit}
-                    >
-                      <Plus size={14} className="inline" />
-                    </motion.button>
-                  </TooltipTrigger>
-                  <TooltipContent side="top" align="center">
-                    {newItemLabel}
-                  </TooltipContent>
-                </Tooltip>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <motion.button
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      onClick={() => canEdit && onQuickCreateItem()}
-                      className="px-3 py-2 rounded-lg lg:text-sm text-xs font-medium bg-gray-100 dark:bg-white/10 text-neutral-600 dark:text-neutral-200 hover:bg-white/10 duration-300 transition-all"
-                      disabled={!canEdit}
-                    >
-                      <Zap size={14} className="inline" />
-                    </motion.button>
-                  </TooltipTrigger>
-                  <TooltipContent side="top" align="center">
-                    Création rapide
-                  </TooltipContent>
-                </Tooltip>
-              </div>
-            </TooltipProvider>
+            <Button
+              type="button"
+              onClick={() => canEdit && onShowNewItemModal()}
+              disabled={!canEdit}
+              className="h-9 shrink-0 gap-1.5 px-3 text-xs font-medium"
+              aria-label="Nouvel objet"
+            >
+              <Plus size={14} />
+              <span>Nouvel objet</span>
+            </Button>
             </div>
         
         </div>
@@ -585,6 +597,8 @@ const ViewToolbar: React.FC<ViewToolbarProps> = ({
                     collections={collections}
                     views={{ ...(allViews || {}), [currentCollection.id]: currentViews }}
                     onUpdate={onUpdateViewConfig}
+                    onSelectView={onSetActiveView}
+                    onOpenCollectionSettings={() => onOpenCollectionSettings(currentCollection.id)}
                   />
                   <div className="my-5 border-t border-border" />
                   <div className="flex items-center justify-between mb-3">

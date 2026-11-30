@@ -15,6 +15,7 @@ const KanbanRenderer: React.FC<ViewRendererProps> = ({
   onRelationChange,
   onNavigateToCollection,
   onShowNewItemModal,
+  onOpenCollectionSettings,
   onUpdateView,
 }) => {
   if (!onEdit || !onDelete || !onViewDetail || !onRelationChange || !onNavigateToCollection) {
@@ -43,6 +44,7 @@ const KanbanRenderer: React.FC<ViewRendererProps> = ({
     showFieldsOnHover={Boolean(view.kanbanShowFieldsOnHover)}
     onUpdateViewConfig={onUpdateView}
     onShowNewItemModal={onShowNewItemModal}
+    onOpenCollectionSettings={onOpenCollectionSettings}
   />
   );
 };

@@ -7,6 +7,7 @@ import {
   ChevronRight,
   LayoutDashboard,
   Plus,
+  FolderPlus,
   Copy,
   Trash,
   Zap,
@@ -410,8 +411,9 @@ const Sidebar: React.FC<SidebarProps> = ({
                 onClick={onCreateCollection}
                 className={sharedHeaderActionClass}
                 title="Nouvelle collection"
+                aria-label="Nouvelle collection"
               >
-                <Plus size={14} />
+                <FolderPlus size={14} />
               </button>
             ),
             rows: visibleCollections.map((col: any) => {

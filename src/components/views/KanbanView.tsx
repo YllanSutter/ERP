@@ -67,6 +67,7 @@ interface KanbanViewProps {
   showFieldsOnHover?: boolean;
   onUpdateViewConfig?: (updates: Record<string, any>) => void;
   onShowNewItemModal?: (prefill?: Record<string, any>) => void;
+  onOpenCollectionSettings?: (collectionId: string) => void;
 }
 
 const KanbanView: React.FC<KanbanViewProps> = ({
@@ -91,6 +92,7 @@ const KanbanView: React.FC<KanbanViewProps> = ({
   showFieldsOnHover = false,
   onUpdateViewConfig,
   onShowNewItemModal,
+  onOpenCollectionSettings,
 }) => {
   const [draggedItem, setDraggedItem] = useState<any>(null);
   const [totalsColumn, setTotalsColumn] = useState<string | null>(null);
@@ -244,16 +246,31 @@ const KanbanView: React.FC<KanbanViewProps> = ({
   return (
     <div className="space-y-4">
       {/* Header with GroupBy Selector */}
-      {selectProps.length > 0 && (
-        <div className="flex items-center gap-3 px-2">
-          <span className="text-sm font-medium text-neutral-400">Grouper par:</span>
+      {selectProps.length > 0 ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border/60 bg-background/40 px-3 py-2">
+          <div className="flex min-w-0 flex-col">
+            <span className="text-sm font-medium text-foreground">Colonnes basées sur</span>
+            <span className="text-xs text-muted-foreground">Chaque valeur crée une colonne Kanban.</span>
+          </div>
           <Select
             value={groupByProp?.id || '__none'}
             onValueChange={(value) => onUpdateViewConfig ? onUpdateViewConfig({ groupBy: value === '__none' ? null : value }) : onChangeGroupBy?.(value)}
           >
-            <SelectTrigger className="w-48"><SelectValue placeholder="Choisir un champ" /></SelectTrigger>
+            <SelectTrigger className="w-48" aria-label="Champ de groupement"><SelectValue placeholder="Choisir un champ" /></SelectTrigger>
             <SelectContent><SelectItem value="__none">Aucun</SelectItem>{selectProps.map((prop: any) => <SelectItem key={prop.id} value={prop.id}>{prop.name}</SelectItem>)}</SelectContent>
           </Select>
+        </div>
+      ) : (
+        <div role="status" className="flex items-start gap-2 rounded-lg border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
+          <Icons.Info size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span>Aucune colonne de statut disponible. Ajoutez un champ de type « Sélection » pour répartir les éléments par valeur.</span>
+            {onOpenCollectionSettings && (
+              <Button type="button" variant="link" size="sm" className="h-auto p-0 text-xs" onClick={() => onOpenCollectionSettings(collection.id)}>
+                Ouvrir les réglages de la collection
+              </Button>
+            )}
+          </div>
         </div>
       )}
 
@@ -318,7 +335,16 @@ const KanbanView: React.FC<KanbanViewProps> = ({
               pinnedId={draggedItem?.id}
               onDragOver={handleDragOver}
               onDrop={() => handleDrop(column)}
-              empty={<div className="flex items-center justify-center h-32 text-neutral-500 text-sm">Aucun élément</div>}
+              empty={(
+                <div className="flex h-32 flex-col items-center justify-center gap-1 text-center text-sm text-neutral-500">
+                  <span>Aucun élément dans cette colonne.</span>
+                  {groupByProp && column !== 'Toutes les données' && (
+                    <span className="max-w-64 text-xs text-muted-foreground">
+                      Les nouveaux éléments seront créés avec le statut « {column} ».
+                    </span>
+                  )}
+                </div>
+              )}
               renderItem={(item, idx) => (
                   <ItemContextMenu
                     key={item.id}
@@ -418,6 +444,8 @@ const KanbanView: React.FC<KanbanViewProps> = ({
                 variant="outline"
                 size="sm"
                 className="mt-2 w-full border-dashed border-white/10 text-neutral-500 hover:border-white/20 hover:bg-white/5 hover:text-neutral-300"
+                title={`Ajouter un élément dans ${column}`}
+                aria-label={`Ajouter un élément dans ${column}`}
               >
                 <Plus size={13} />
                 Ajouter

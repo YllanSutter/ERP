@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { FormField, FormCheckbox, FormHint, FormInput, FormNameInput, DeleteConfirmButton } from '@/components/ui/ModalWrapper';
+import { FormField, FormCheckbox, FormHint, FormInput, FormNameInput, FormSelect, DeleteConfirmButton } from '@/components/ui/ModalWrapper';
 import { Button } from '@/components/ui/button';
 import { SettingsSheet, SettingsTabs, SettingsTabContent, SettingsFooter } from '@/components/ui/settings-panel';
 import EditableProperty from '@/components/fields/EditableProperty';
@@ -13,11 +13,14 @@ interface EditCollectionModalProps {
   onDelete: (collectionId: string) => void;
   collection: any;
   collections?: any[];
+  views?: any[];
+  activeViewId?: string | null;
+  onOpenViewSettings?: (viewId: string) => void;
   onAddField?: (collectionId: string) => void;
   renderPluginSettings?: (collection: any, onChange: (changes: any) => void) => React.ReactNode;
 }
 
-const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSave, onDelete, collection, collections = [], onAddField, renderPluginSettings }) => {
+const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSave, onDelete, collection, collections = [], views = [], activeViewId, onOpenViewSettings, onAddField, renderPluginSettings }) => {
   const [pluginChanges, setPluginChanges] = useState<Record<string, any>>({});
   const [name, setName] = useState(collection.name);
   const [icon, setIcon] = useState(collection.icon || 'Database');
@@ -25,7 +28,9 @@ const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSa
   const [isPrimary, setIsPrimary] = useState(!!collection.isPrimary);
   const [defaultVisibleFieldIds, setDefaultVisibleFieldIds] = useState<string[]>(() => {
     const props = collection.properties || [];
-    if (Array.isArray(collection.defaultVisibleFieldIds) && collection.defaultVisibleFieldIds.length) {
+    // An explicitly empty list means the collection has no default visible fields.
+    // Only fall back to the first field for collections created before this setting existed.
+    if (Array.isArray(collection.defaultVisibleFieldIds)) {
       return collection.defaultVisibleFieldIds;
     }
     return props[0] ? [props[0].id] : [];
@@ -35,13 +40,12 @@ const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSa
   );
   const [activeTemplateId, setActiveTemplateId] = useState(() => collection.collectionTemplates?.[0]?.id || '');
   const [activeTab, setActiveTab] = useState('general');
+  const [selectedViewId, setSelectedViewId] = useState(() =>
+    views.some((view) => view.id === activeViewId) ? activeViewId || '' : views[0]?.id || ''
+  );
 
   const handleSave = () => {
-    const props = collection.properties || [];
-    const normalizedDefaultVisible = defaultVisibleFieldIds.length
-      ? defaultVisibleFieldIds
-      : (props[0] ? [props[0].id] : []);
-    onSave({ ...collection, ...pluginChanges, name, icon, color, isPrimary, defaultVisibleFieldIds: normalizedDefaultVisible, collectionTemplates });
+    onSave({ ...collection, ...pluginChanges, name, icon, color, isPrimary, defaultVisibleFieldIds, collectionTemplates });
   };
 
   const updateTemplate = (index: number, changes: Record<string, any>) => {
@@ -88,6 +92,22 @@ const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSa
         ]}>
         <SettingsTabContent value="general" scrollable>
           <div className="space-y-5">
+            {views.length > 0 && (
+              <FormField label="Accéder aux réglages d'une vue" hint="Passe directement aux réglages d'une vue de cette collection.">
+                <div className="flex items-center gap-2">
+                  <FormSelect value={selectedViewId} onChange={setSelectedViewId}
+                    options={views.map((view) => ({ value: view.id, label: view.name }))} />
+                  <Button type="button" variant="outline" size="sm" className="shrink-0"
+                    disabled={!selectedViewId || !onOpenViewSettings} onClick={() => {
+                      if (!selectedViewId || !onOpenViewSettings) return;
+                      handleSave();
+                      onOpenViewSettings(selectedViewId);
+                    }}>
+                    <Icons.Eye size={14} /> Ouvrir
+                  </Button>
+                </div>
+              </FormField>
+            )}
             <FormNameInput label="Nom" value={name} onChange={setName} icon={icon} onIconChange={setIcon}
               color={color} onColorChange={setColor} placeholder="Nom de la collection" />
             <div>
@@ -106,15 +126,15 @@ const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSa
               <Icons.Plus size={14} /> Ajouter un champ
             </Button>
           </div>
-          <FormField label="Champs visibles par défaut" hint="Ces champs seront visibles lors de la création d'une nouvelle vue.">
+          <FormField label="Champs visibles par défaut" hint="Ces champs seront visibles lors de la création d'une nouvelle vue. Vous pouvez tout décocher pour n'en afficher aucun par défaut.">
             <div className="space-y-2 rounded-lg border border-border p-3">
-              {(collection.properties || []).map((prop: any, idx: number) => (
+              {(collection.properties || []).map((prop: any) => (
                 <FormCheckbox key={prop.id}
-                  label={<>{prop.name}{idx === 0 && <span className="ml-1 text-xs text-muted-foreground">(par défaut)</span>}</>}
+                  label={prop.name}
                   checked={defaultVisibleFieldIds.includes(prop.id)}
                   onChange={checked => {
                     const next = checked ? Array.from(new Set([...defaultVisibleFieldIds, prop.id])) : defaultVisibleFieldIds.filter(id => id !== prop.id);
-                    setDefaultVisibleFieldIds(next.length ? next : (collection.properties?.[0] ? [collection.properties[0].id] : []));
+                    setDefaultVisibleFieldIds(next);
                   }} />
               ))}
               {(collection.properties || []).length === 0 && <div className="text-xs text-muted-foreground">Aucun champ.</div>}

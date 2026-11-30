@@ -6,6 +6,8 @@ import type { ViewDefinition } from '@/lib/views';
 import { Input } from '@/components/ui/input';
 import { SettingsSelect, SettingsLabel } from '@/components/ui/settings-panel';
 import { getViewRegistrations } from '@/lib/views';
+import { Button } from '@/components/ui/button';
+import { Database } from 'lucide-react';
 
 interface ViewSettingsPanelProps {
   view: ViewDefinition;
@@ -14,6 +16,8 @@ interface ViewSettingsPanelProps {
   collections?: Collection[];
   views?: Record<string, ViewDefinition[]>;
   onUpdate: (updates: Record<string, unknown>) => void;
+  onSelectView?: (viewId: string) => void;
+  onOpenCollectionSettings?: () => void;
 }
 
 const ViewSettingsPanel: React.FC<ViewSettingsPanelProps> = ({
@@ -23,6 +27,8 @@ const ViewSettingsPanel: React.FC<ViewSettingsPanelProps> = ({
   collections,
   views,
   onUpdate,
+  onSelectView,
+  onOpenCollectionSettings,
 }) => {
   const registration = getViewRegistration(view.type);
   const viewTypes = getViewRegistrations();
@@ -42,6 +48,20 @@ const ViewSettingsPanel: React.FC<ViewSettingsPanelProps> = ({
             className="settings-control"
           />
         </label>
+      </div>
+
+      <div className="mt-3 grid gap-2 rounded-lg border border-border/70 bg-muted/20 p-3 sm:grid-cols-2">
+        <label className="grid gap-1 text-xs">
+          <SettingsLabel>Basculer vers une autre vue</SettingsLabel>
+          <SettingsSelect aria-label="Choisir une vue de cette collection" value={view.id} onChange={(viewId) => onSelectView?.(viewId)}
+            options={(views?.[collection.id] || []).map((entry) => ({ value: entry.id, label: entry.name }))} />
+        </label>
+        <div className="flex items-end">
+          <Button type="button" variant="outline" size="sm" className="w-full justify-start" onClick={onOpenCollectionSettings}
+            title="Ouvrir les paramètres partagés par toutes les vues de cette collection">
+            <Database size={14} /> Réglages de la collection
+          </Button>
+        </div>
       </div>
 
       {registration.Settings && (
