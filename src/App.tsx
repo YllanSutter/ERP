@@ -43,8 +43,6 @@ const NewCollectionModal = React.lazy(() => import('@/components/modals/NewColle
 const EditCollectionModal = React.lazy(() => import('@/components/modals/EditCollectionModal'));
 const PropertyModal = React.lazy(() => import('@/components/modals/PropertyModal'));
 const NewItemModal = React.lazy(() => import('@/components/modals/NewItemModal'));
-import FilterModal from '@/components/modals/FilterModal';
-import GroupModal from '@/components/modals/GroupModal';
 const NewViewModal = React.lazy(() => import('@/components/modals/NewViewModal'));
 import ViewVisibilityModal from '@/components/modals/ViewVisibilityModal';
 import { getDashboardRegistration } from '@/lib/dashboardRegistry';
@@ -196,8 +194,6 @@ const App = () => {
     setActiveView,
     activeDashboard,
     setActiveDashboard,
-    showViewSettings,
-    setShowViewSettings,
   } = useErpState(activeOrganizationId);
   const [isLoaded, setIsLoaded] = useState(false);
 
@@ -209,9 +205,6 @@ const App = () => {
   // Vider le contexte de groupe si la collection ou la vue change
   useEffect(() => { setGroupContext(null); setSteamGroupPath(''); }, [activeCollection, activeView]);
   const [modalCollection, setModalCollection] = useState<any>(null);
-  const [showFilterModal, setShowFilterModal] = useState(false);
-  const [editingFilterIndex, setEditingFilterIndex] = useState<number | null>(null);
-  const [showGroupModal, setShowGroupModal] = useState(false);
   const [showNewViewModal, setShowNewViewModal] = useState(false);
   const [editingItem, setEditingItem] = useState<any>(null);
   const [steamExchangeTarget, setSteamExchangeTarget] = useState<{ collectionId: string; itemId: string; cancelOnly: boolean; receivedId?: string } | null>(null);
@@ -220,6 +213,7 @@ const App = () => {
   const [showEditCollectionModal, setShowEditCollectionModal] = useState(false);
   const [editCollectionInitialTab, setEditCollectionInitialTab] = useState('general');
   const [editCollectionInitialViewId, setEditCollectionInitialViewId] = useState<string | null>(null);
+  const [editCollectionInitialViewSection, setEditCollectionInitialViewSection] = useState('display');
   const [reopenCollectionSettingsId, setReopenCollectionSettingsId] = useState<string | null>(null);
   const [relationFilter, setRelationFilter] = useState<{ collectionId: string | null; ids: string[] }>({
     collectionId: null,
@@ -326,6 +320,7 @@ const App = () => {
     const updatedCollection = collections.find((entry) => entry.id === reopenCollectionSettingsId);
     if (!updatedCollection) return;
     setEditingCollection(updatedCollection);
+    setEditCollectionInitialViewSection('display');
     setShowEditCollectionModal(true);
     setReopenCollectionSettingsId(null);
   }, [collections, reopenCollectionSettingsId, showPropertyModal]);
@@ -584,9 +579,6 @@ const App = () => {
       const view = createTemporaryRelationView();
       setTemporaryRelationView({ collectionId, organizationId: activeOrganizationId, view });
       setActiveView(view.id);
-      setShowFilterModal(false);
-      setShowGroupModal(false);
-      setShowViewSettings(false);
       setRelationFilter({ collectionId, ids: linkedIds });
     } else {
       setRelationFilter({ collectionId: null, ids: [] });
@@ -691,16 +683,6 @@ const App = () => {
     ));
   };
 
-  const pinViewFilter = (index: number) => {
-    const filter = activeViewConfig?.filters?.[index];
-    if (!filter || !canEdit) return;
-    updatePinnedFilters((filters) => [...filters, filter]);
-    viewHooks.removeFilter(index);
-    setEditingFilterIndex(null);
-    setShowFilterModal(false);
-    setShowViewSettings(true);
-  };
-
   const unpinViewFilter = (index: number) => {
     const filter = currentCollection?.pinnedFilters?.[index];
     if (!filter || !activeView || !activeViewConfig || !canEdit) return;
@@ -801,6 +783,9 @@ const App = () => {
           }}
           onEditCollection={(col) => {
             setEditingCollection(collections.find((entry) => entry.id === col.id) || col);
+            setEditCollectionInitialTab('general');
+            setEditCollectionInitialViewId(null);
+            setEditCollectionInitialViewSection('display');
             setShowEditCollectionModal(true);
           }}
           onToggleFavoriteView={(viewId: string) => {
@@ -966,144 +951,20 @@ const App = () => {
                 currentViews={visibleViews}
                 currentViewConfig={activeViewConfig}
                 activeView={activeView}
-                orderedProperties={orderedProperties}
-                collections={collectionsWithCalculatedFields}
-                allViews={views}
-                showViewSettings={showViewSettings}
-                viewSettingsSection={showFilterModal ? 'filters' : showGroupModal ? 'groups' : undefined}
-                filterEditor={showFilterModal && (
-                  <FilterModal
-                    key={editingFilterIndex ?? 'new'}
-                    embedded
-                    allowCollectionScope
-                    scopeCollectionName={currentCollection.name}
-                    properties={currentCollection?.properties || []}
-                    collections={collections}
-                    initialFilter={
-                      editingFilterIndex !== null
-                        ? activeViewConfig?.filters?.[editingFilterIndex] || null
-                        : null
-                    }
-                    onClose={() => {
-                      setShowFilterModal(false);
-                      setEditingFilterIndex(null);
-                      setShowViewSettings(true);
-                    }}
-                    onAdd={(property, operator, value, sourceCollectionId, filterMeta, collectionScope) => {
-                      if (collectionScope) {
-                        updatePinnedFilters((filters) => [...filters, { property, operator, value, sourceCollectionId, ...filterMeta }]);
-                        if (editingFilterIndex !== null) viewHooks.removeFilter(editingFilterIndex);
-                      } else if (editingFilterIndex !== null) {
-                        viewHooks.updateFilter(editingFilterIndex, property, operator, value, sourceCollectionId, filterMeta);
-                      } else {
-                        viewHooks.addFilter(property, operator, value, sourceCollectionId, filterMeta);
-                      }
-                      setShowFilterModal(false);
-                      setEditingFilterIndex(null);
-                      setShowViewSettings(true);
-                    }}
-                  />
-                )}
-                groupEditor={showGroupModal && (
-                  <GroupModal
-                    key={`${activeCollection || ''}:${activeView || ''}`}
-                    embedded
-                    properties={orderedProperties || []}
-                    collections={collectionsWithCalculatedFields || []}
-                    currentGroups={activeViewConfig?.groups || []}
-                    initialGroupTotalsByGroupId={activeViewConfig?.groupTotalsByGroupId || {}}
-                    initialGroupDisplayModes={activeViewConfig?.groupDisplayModes || {}}
-                    initialGroupDisplayColumnCounts={activeViewConfig?.groupDisplayColumnCounts || {}}
-                    initialGroupTabStyleFieldIds={activeViewConfig?.groupTabStyleFieldIds || {}}
-                    initialDefaultGroupDisplayMode={activeViewConfig?.groupDisplayMode || 'accordion'}
-                    initialDefaultGroupDisplayColumnCount={activeViewConfig?.groupDisplayColumnCount || 3}
-                    onClose={() => setShowGroupModal(false)}
-                    onSave={(groups, groupTotalsByGroupId, groupDisplayModes, groupDisplayColumnCounts, groupTabStyleFieldIds) => {
-                      if (!activeView) return;
-                      viewHooks.updateView(activeView, {
-                        groups,
-                        groupTotalsByGroupId,
-                        groupDisplayModes,
-                        groupDisplayColumnCounts,
-                        groupTabStyleFieldIds,
-                        groupDisplayMode: groups[0] ? (groupDisplayModes[groups[0]] || 'accordion') : 'accordion',
-                        groupDisplayColumnCount: groups[0] ? (groupDisplayColumnCounts[groups[0]] || 3) : 3,
-                      });
-                      setShowGroupModal(false);
-                    }}
-                  />
-                )}
                 relationFilter={effectiveRelationFilter}
                 activeCollection={activeCollection}
                 favorites={favorites}
                 onSetActiveView={setActiveView}
                 onDeleteView={viewHooks.deleteView}
                 onShowNewViewModal={() => setShowNewViewModal(true)}
-                onShowFilterModal={() => {
-                  setEditingFilterIndex(null);
-                  setShowGroupModal(false);
-                  setShowViewSettings(false);
-                  setShowFilterModal(true);
-                }}
-                onShowGroupModal={() => {
-                  setShowFilterModal(false);
-                  setEditingFilterIndex(null);
-                  setShowViewSettings(false);
-                  setShowGroupModal(true);
-                }}
-                onShowNewPropertyModal={() => {
-                  setEditingProperty(null);
-                  setShowPropertyModal(true);
-                }}
                 onShowNewItemModal={(prefill) => { console.log('[GroupContext] + clicked, groupContext:', groupContext, 'prefill:', prefill); if (prefill && Object.keys(prefill).length > 0) { setEditingItem(prefill); setGroupContext(prefill); } setShowNewItemModal(true); }}
                 onQuickCreateItem={handleQuickCreateItem}
-                onSetShowViewSettings={(show) => {
-                  setShowFilterModal(false);
-                  setEditingFilterIndex(null);
-                  setShowGroupModal(false);
-                  setShowViewSettings(show);
-                }}
-                onOpenCollectionSettings={(collectionId, viewId) => {
-                  setShowViewSettings(false);
-                  setShowGroupModal(false);
-                  setShowFilterModal(false);
+                onOpenCollectionSettings={(collectionId, viewId, section) => {
                   setEditingCollection(collections.find((entry) => entry.id === collectionId) || currentCollection);
                   setEditCollectionInitialTab(viewId ? 'view' : 'general');
                   setEditCollectionInitialViewId(viewId || null);
+                  setEditCollectionInitialViewSection(section || 'display');
                   setShowEditCollectionModal(true);
-                }}
-                onToggleFieldVisibility={viewHooks.toggleFieldVisibility}
-                onUpdateViewFieldOrder={viewHooks.updateViewFieldOrder}
-                onSetTotalField={(fieldId: string, totalType: string | null) => {
-                  if (!activeView) return;
-                  const currentTotalFields = activeViewConfig?.totalFields || {};
-                  const nextTotalFields = { ...currentTotalFields };
-                  if (totalType === null) {
-                    delete nextTotalFields[fieldId];
-                  } else {
-                    nextTotalFields[fieldId] = totalType;
-                  }
-                  viewHooks.updateView(activeView, { totalFields: nextTotalFields });
-                }}
-                onEditProperty={(prop) => {
-                  setEditingProperty(prop);
-                  setShowPropertyModal(true);
-                }}
-                onEditFilter={(index) => {
-                  setShowGroupModal(false);
-                  setShowViewSettings(false);
-                  setEditingFilterIndex(index);
-                  setShowFilterModal(true);
-                }}
-                onPinFilter={pinViewFilter}
-                onRemoveFilter={viewHooks.removeFilter}
-                onUpdateFilterValue={(index, newValue) => {
-                  if (!activeView) return;
-                  const nextFilters = [...(activeViewConfig?.filters || [])];
-                  if (nextFilters[index]) {
-                    nextFilters[index] = { ...nextFilters[index], value: newValue };
-                    viewHooks.updateView(activeView, { filters: nextFilters });
-                  }
                 }}
                 onClearRelationFilter={clearRelationFilter}
                 onToggleFavoriteView={(viewId: string) => {
@@ -1119,50 +980,15 @@ const App = () => {
                   setViewVisibilityTarget({ viewId, collectionId: activeCollection });
                 }}
                 onEditView={(viewId: string) => {
-                  setShowViewSettings(false);
-                  setShowGroupModal(false);
-                  setShowFilterModal(false);
                   setActiveView(viewId);
                   setEditingCollection(currentCollection);
                   setEditCollectionInitialTab('view');
                   setEditCollectionInitialViewId(viewId);
+                  setEditCollectionInitialViewSection('display');
                   setShowEditCollectionModal(true);
                 }}
                 onDuplicateView={(viewId: string) => {
                   viewHooks.duplicateView(viewId);
-                }}
-                onUpdateCollectionVisibleFields={(collectionId, visibleFieldIds) => {
-                  const col = collections.find((c) => c.id === collectionId);
-                  if (!col) return;
-                  collectionHooks.updateCollection({
-                    ...col,
-                    defaultVisibleFieldIds: visibleFieldIds
-                  });
-                }}
-                onUpdateFieldGroups={(groups) => {
-                  if (!activeCollection) return;
-                  const collectionViews = views[activeCollection] || [];
-                  setViews({
-                    ...views,
-                    [activeCollection]: collectionViews.map((view: any) => ({
-                      ...view,
-                      fieldGroups: groups,
-                    })),
-                  });
-                }}
-                onUpdateFieldGroupsLayout={(layout) => {
-                  if (!activeCollection) return;
-                  const collectionViews = views[activeCollection] || [];
-                  setViews({
-                    ...views,
-                    [activeCollection]: collectionViews.map((view: any) => ({
-                      ...view,
-                      fieldGroupsLayout: layout,
-                    })),
-                  });
-                }}
-                onUpdateViewConfig={(updates) => {
-                  if (activeView) viewHooks.updateView(activeView, updates);
                 }}
                 onOpenItemFromSearch={(collection, item) => {
                   setEditingItem(item);
@@ -1194,12 +1020,10 @@ const App = () => {
                     properties={orderedProperties}
                     onUpdateView={(updates) => viewHooks.updateView(activeViewConfig.id, updates)}
                     onOpenCollectionSettings={(collectionId: string) => {
-                      setShowViewSettings(false);
-                      setShowGroupModal(false);
-                      setShowFilterModal(false);
                       setEditingCollection(collections.find((entry) => entry.id === collectionId) || currentCollection);
                       setEditCollectionInitialTab('general');
                       setEditCollectionInitialViewId(null);
+                      setEditCollectionInitialViewSection('display');
                       setShowEditCollectionModal(true);
                     }}
                     collection={currentCollection}
@@ -1408,6 +1232,7 @@ const App = () => {
             setEditingCollection(null);
             setEditCollectionInitialTab('general');
             setEditCollectionInitialViewId(null);
+            setEditCollectionInitialViewSection('display');
           }}
           onSave={(updatedCollection) => {
             collectionHooks.updateCollection(updatedCollection);
@@ -1415,6 +1240,7 @@ const App = () => {
             setEditingCollection(null);
             setEditCollectionInitialTab('general');
             setEditCollectionInitialViewId(null);
+            setEditCollectionInitialViewSection('display');
           }}
           onAddField={(collectionId) => {
             setReopenCollectionSettingsId(collectionId);
@@ -1434,6 +1260,7 @@ const App = () => {
           activeViewId={activeCollection === editingCollection.id ? activeView : null}
           initialTab={editCollectionInitialTab}
           initialViewId={editCollectionInitialViewId}
+          initialViewSettingsSection={editCollectionInitialViewSection}
           onUpdateView={(viewId, updates) => viewHooks.updateView(viewId, updates)}
           onUpdateCollectionVisibleFields={(collectionId, visibleFieldIds) => {
             const targetCollection = collections.find((entry) => entry.id === collectionId);
@@ -1461,7 +1288,7 @@ const App = () => {
       )}
       {showPropertyModal && activeCollection && (
         <Suspense fallback={<div role="status">Chargement…</div>}><PropertyModal
-          nested={showViewSettings || showFilterModal || showGroupModal}
+          nested={showEditCollectionModal}
           onClose={() => {
             setShowPropertyModal(false);
             setEditingProperty(null);

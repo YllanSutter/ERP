@@ -27,13 +27,14 @@ interface EditCollectionModalProps {
   activeViewId?: string | null;
   initialTab?: string;
   initialViewId?: string | null;
+  initialViewSettingsSection?: string;
   onUpdateView?: (viewId: string, updates: Record<string, unknown>) => void;
   onUpdateCollectionVisibleFields?: (collectionId: string, visibleFieldIds: string[]) => void;
   onAddField?: (collectionId: string) => void;
   renderPluginSettings?: (collection: any, onChange: (changes: any) => void) => React.ReactNode;
 }
 
-const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSave, onDelete, collection, collections = [], views = [], activeViewId, initialTab = 'general', initialViewId, onUpdateView, onUpdateCollectionVisibleFields, onAddField, renderPluginSettings }) => {
+const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSave, onDelete, collection, collections = [], views = [], activeViewId, initialTab = 'general', initialViewId, initialViewSettingsSection = 'display', onUpdateView, onUpdateCollectionVisibleFields, onAddField, renderPluginSettings }) => {
   const [pluginChanges, setPluginChanges] = useState<Record<string, any>>({});
   const [name, setName] = useState(collection.name);
   const [icon, setIcon] = useState(collection.icon || 'Database');
@@ -53,7 +54,7 @@ const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSa
   );
   const [activeTemplateId, setActiveTemplateId] = useState(() => collection.collectionTemplates?.[0]?.id || '');
   const [activeTab, setActiveTab] = useState(initialTab);
-  const [viewSettingsSection, setViewSettingsSection] = useState('display');
+  const [viewSettingsSection, setViewSettingsSection] = useState(initialViewSettingsSection);
   const [editingViewFilter, setEditingViewFilter] = useState<number | 'new' | null>(null);
   const [groupEditorOpen, setGroupEditorOpen] = useState(true);
   const [pinnedFilters, setPinnedFilters] = useState<any[]>(() => collection.pinnedFilters || []);
@@ -133,8 +134,8 @@ const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSa
             </div>
           </div>
         </SettingsTabContent>
-        <SettingsTabContent value="view" scrollable>
-            <div className="space-y-4">
+        <SettingsTabContent value="view" className="flex min-h-0 flex-col overflow-hidden">
+            <div className="flex min-h-0 flex-1 flex-col space-y-4">
               {views.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border/70 bg-muted/20 px-3 py-2">
                   <div className="flex shrink-0 items-center gap-2 text-sm font-medium">
