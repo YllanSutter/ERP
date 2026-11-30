@@ -1435,6 +1435,11 @@ const App = () => {
           initialTab={editCollectionInitialTab}
           initialViewId={editCollectionInitialViewId}
           onUpdateView={(viewId, updates) => viewHooks.updateView(viewId, updates)}
+          onUpdateCollectionVisibleFields={(collectionId, visibleFieldIds) => {
+            const targetCollection = collections.find((entry) => entry.id === collectionId);
+            if (!targetCollection) return;
+            collectionHooks.updateCollection({ ...targetCollection, defaultVisibleFieldIds: visibleFieldIds });
+          }}
           collection={editingCollection}
         /></Suspense>
       )}

@@ -145,9 +145,12 @@ export const useViews = (
   };
 
   const updateView = (viewId: string, updates: Record<string, any>) => {
-    if (!activeCollection) return;
     setViews((previous) => {
-      const collectionViews = previous[activeCollection] || [];
+      const targetCollectionId = Object.keys(previous).find((collectionId) =>
+        (previous[collectionId] || []).some((view: any) => view.id === viewId)
+      );
+      if (!targetCollectionId) return previous;
+      const collectionViews = previous[targetCollectionId] || [];
       const viewIndex = collectionViews.findIndex((view: any) => view.id === viewId);
       if (viewIndex === -1) return previous;
       const nextCollectionViews = [...collectionViews];
@@ -155,7 +158,7 @@ export const useViews = (
         ...collectionViews[viewIndex],
         ...updates,
       } as any);
-      return { ...previous, [activeCollection]: nextCollectionViews };
+      return { ...previous, [targetCollectionId]: nextCollectionViews };
     });
   };
 

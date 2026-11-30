@@ -7,6 +7,14 @@ import { toLocalDateInputValue, toTimeInputValue } from '@/lib/collectionTemplat
 import * as Icons from 'lucide-react';
 import HistoryPanel from '@/components/history/HistoryPanel';
 import ViewSettingsPanel from '@/components/views/ViewSettingsPanel';
+import ViewTotalsSettings from '@/components/views/ViewTotalsSettings';
+import GroupModal from '@/components/modals/GroupModal';
+import FilterModal from '@/components/modals/FilterModal';
+import FilterValueDisplay from '@/components/filters/FilterValueDisplay';
+import DraggableList from '@/components/inputs/DraggableList';
+import { IconButton } from '@/components/ui/icon-button';
+import { COMPACT_OPERATOR_LABELS } from '@/components/modals/modalLib';
+import { Filter, Layers, Sigma, Table, Eye } from 'lucide-react';
 import type { ViewDefinition } from '@/lib/views';
 
 interface EditCollectionModalProps {
@@ -20,11 +28,12 @@ interface EditCollectionModalProps {
   initialTab?: string;
   initialViewId?: string | null;
   onUpdateView?: (viewId: string, updates: Record<string, unknown>) => void;
+  onUpdateCollectionVisibleFields?: (collectionId: string, visibleFieldIds: string[]) => void;
   onAddField?: (collectionId: string) => void;
   renderPluginSettings?: (collection: any, onChange: (changes: any) => void) => React.ReactNode;
 }
 
-const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSave, onDelete, collection, collections = [], views = [], activeViewId, initialTab = 'general', initialViewId, onUpdateView, onAddField, renderPluginSettings }) => {
+const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSave, onDelete, collection, collections = [], views = [], activeViewId, initialTab = 'general', initialViewId, onUpdateView, onUpdateCollectionVisibleFields, onAddField, renderPluginSettings }) => {
   const [pluginChanges, setPluginChanges] = useState<Record<string, any>>({});
   const [name, setName] = useState(collection.name);
   const [icon, setIcon] = useState(collection.icon || 'Database');
@@ -44,14 +53,31 @@ const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSa
   );
   const [activeTemplateId, setActiveTemplateId] = useState(() => collection.collectionTemplates?.[0]?.id || '');
   const [activeTab, setActiveTab] = useState(initialTab);
+  const [viewSettingsSection, setViewSettingsSection] = useState('display');
+  const [editingViewFilter, setEditingViewFilter] = useState<number | 'new' | null>(null);
+  const [groupEditorOpen, setGroupEditorOpen] = useState(true);
+  const [pinnedFilters, setPinnedFilters] = useState<any[]>(() => collection.pinnedFilters || []);
   const [selectedViewId, setSelectedViewId] = useState(() =>
     views.some((view) => view.id === initialViewId) ? initialViewId || '' :
       views.some((view) => view.id === activeViewId) ? activeViewId || '' : views[0]?.id || ''
   );
   const selectedView = views.find((view) => view.id === selectedViewId) as ViewDefinition | undefined;
+  const viewFilters = Array.isArray(selectedView?.filters) ? selectedView.filters as any[] : [];
+  const viewProperties = collection.properties || [];
+  const viewFieldOrder = Array.isArray(selectedView?.fieldOrder) ? selectedView.fieldOrder : [];
+  const orderedViewProperties = [
+    ...viewFieldOrder.map((id: string) => viewProperties.find((property: any) => property.id === id)).filter(Boolean),
+    ...viewProperties.filter((property: any) => !viewFieldOrder.includes(property.id)),
+  ];
+  const calendarCollectionIds = Array.isArray(selectedView?.calendarCollectionIds) ? selectedView.calendarCollectionIds : [collection.id];
+  const calendarCollections = collections.filter((entry: any) => calendarCollectionIds.includes(entry.id));
+  const updateCollectionVisibleFields = (collectionId: string, visibleFieldIds: string[]) => {
+    onUpdateCollectionVisibleFields?.(collectionId, visibleFieldIds);
+    if (collectionId === collection.id) setDefaultVisibleFieldIds(visibleFieldIds);
+  };
 
   const handleSave = () => {
-    onSave({ ...collection, ...pluginChanges, name, icon, color, isPrimary, defaultVisibleFieldIds, collectionTemplates });
+    onSave({ ...collection, ...pluginChanges, name, icon, color, isPrimary, defaultVisibleFieldIds, collectionTemplates, pinnedFilters });
   };
 
   const updateTemplate = (index: number, changes: Record<string, any>) => {
@@ -110,33 +136,260 @@ const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSa
         <SettingsTabContent value="view" scrollable>
             <div className="space-y-4">
               {views.length > 0 ? (
-                <FormField label="Vue à configurer" hint="Choisis une vue pour afficher et modifier ses paramètres ici.">
-                  <FormSelect value={selectedViewId} onChange={setSelectedViewId}
-                    options={views.map((view) => ({ value: view.id, label: view.name || 'Vue sans nom' }))} />
-                </FormField>
+                <div className="flex flex-wrap items-center gap-3 rounded-lg border border-border/70 bg-muted/20 px-3 py-2">
+                  <div className="flex shrink-0 items-center gap-2 text-sm font-medium">
+                    <Eye size={15} className="text-primary" aria-hidden="true" />
+                    Vue
+                  </div>
+                  <FormSelect className="min-w-[14rem] flex-1" value={selectedViewId} onChange={(viewId) => {
+                    setSelectedViewId(viewId);
+                    setEditingViewFilter(null);
+                    setGroupEditorOpen(true);
+                    const nextView = views.find((view) => view.id === viewId);
+                    if (!['table', 'kanban'].includes(nextView?.type)) setViewSettingsSection((section) => section === 'totals' ? 'display' : section);
+                  }} options={views.map((view) => ({ value: view.id, label: view.name || 'Vue sans nom' }))} />
+                </div>
               ) : (
                 <div role="status" className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
                   Cette collection n’a pas encore de vue enregistrée. Crée une vue depuis la barre des vues pour la régler ici.
                 </div>
               )}
               {selectedView && (
-                <div className="rounded-xl border border-border/70 bg-background/30 p-3 sm:p-4">
-                  <div className="mb-4 flex min-w-0 items-center gap-2 border-b border-border/70 pb-3">
-                    <Icons.Eye size={16} className="shrink-0 text-primary" aria-hidden="true" />
-                    <div className="min-w-0">
-                      <h3 className="truncate text-sm font-semibold">Paramètres de la vue</h3>
-                      <p className="truncate text-xs text-muted-foreground">{selectedView.name || 'Vue sans nom'}</p>
+                <SettingsTabs
+                  value={viewSettingsSection}
+                  onValueChange={(section) => {
+                    setViewSettingsSection(section);
+                    if (section !== 'filters') setEditingViewFilter(null);
+                  }}
+                  label="Paramètres de la vue"
+                  items={[
+                    { id: 'filters', label: 'Filtres', icon: Filter },
+                    { id: 'groups', label: 'Groupage', icon: Layers },
+                    ...(['table', 'kanban'].includes(selectedView.type) ? [{ id: 'totals', label: 'Totaux', icon: Sigma }] : []),
+                    { id: 'display', label: 'Affichage', icon: Table },
+                  ]}
+                >
+                  <SettingsTabContent value="filters" scrollable>
+                    <div className="space-y-3">
+                      <p className="text-xs text-muted-foreground">Filtres appliqués uniquement à « {selectedView.name || 'cette vue'} ».</p>
+                      {viewFilters.length > 0 ? (
+                        <div className="divide-y divide-border overflow-hidden rounded-lg border border-border">
+                          {viewFilters.map((filter, index) => {
+                            const sourceCollection = collections.find((entry: any) => entry.id === filter.sourceCollectionId) || collection;
+                            const property = sourceCollection?.properties?.find((entry: any) => entry.id === filter.property);
+                            return (
+                              <div key={`${filter.property}-${index}`} className="flex min-w-0 flex-wrap items-center gap-2 px-3 py-2 text-xs">
+                                <span className="min-w-0 truncate font-medium">{property?.name || 'Champ'}</span>
+                                <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] uppercase">{COMPACT_OPERATOR_LABELS[filter.operator] || filter.operator}</span>
+                                {property && !['is_empty', 'is_not_empty'].includes(filter.operator) && (
+                                  <div className="min-w-0 flex-1">
+                                    <FilterValueDisplay filter={filter} property={property} collections={collections} currentCollection={collection} compact canEdit
+                                      onUpdateValue={(value) => onUpdateView?.(selectedView.id, { filters: viewFilters.map((entry, i) => i === index ? { ...entry, value } : entry) })} />
+                                  </div>
+                                )}
+                                <div className="ml-auto flex shrink-0 items-center gap-1">
+                                  <IconButton label="Épingler ce filtre à la collection" className="h-7 w-7" onClick={() => {
+                                    setPinnedFilters((previous) => [...previous, filter]);
+                                    onUpdateView?.(selectedView.id, { filters: viewFilters.filter((_, i) => i !== index) });
+                                  }}><Icons.Globe size={13} /></IconButton>
+                                  <IconButton label="Modifier le filtre" className="h-7 w-7" onClick={() => setEditingViewFilter(index)}><Icons.Pencil size={13} /></IconButton>
+                                  <IconButton label="Supprimer le filtre" className="h-7 w-7" onClick={() => onUpdateView?.(selectedView.id, { filters: viewFilters.filter((_, i) => i !== index) })}><Icons.X size={13} /></IconButton>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">Aucun filtre pour cette vue.</div>
+                      )}
+                      <Button type="button" variant="outline" size="sm" onClick={() => setEditingViewFilter('new')}>
+                        <Filter size={14} /> Ajouter un filtre
+                      </Button>
+                      {editingViewFilter !== null && (
+                        <FilterModal
+                          key={`${selectedView.id}:${editingViewFilter}`}
+                          embedded
+                          allowCollectionScope
+                          properties={collection.properties || []}
+                          collections={collections}
+                          initialFilter={typeof editingViewFilter === 'number' ? viewFilters[editingViewFilter] : null}
+                          onClose={() => setEditingViewFilter(null)}
+                          onAdd={(property, operator, value, sourceCollectionId, filterMeta, collectionScope) => {
+                            const updatedFilter = { property, operator, value, sourceCollectionId, ...(filterMeta || {}) };
+                            if (collectionScope) {
+                              setPinnedFilters((previous) => [...previous, updatedFilter]);
+                              if (typeof editingViewFilter === 'number') {
+                                onUpdateView?.(selectedView.id, { filters: viewFilters.filter((_, i) => i !== editingViewFilter) });
+                              }
+                            } else {
+                              onUpdateView?.(selectedView.id, {
+                                filters: typeof editingViewFilter === 'number'
+                                  ? viewFilters.map((entry, i) => i === editingViewFilter ? updatedFilter : entry)
+                                  : [...viewFilters, updatedFilter],
+                              });
+                            }
+                            setEditingViewFilter(null);
+                          }}
+                        />
+                      )}
                     </div>
-                  </div>
-                  <ViewSettingsPanel
-                    view={selectedView}
-                    collection={collection}
-                    properties={collection.properties || []}
-                    collections={collections}
-                    views={{ [collection.id]: views }}
-                    onUpdate={(updates) => onUpdateView?.(selectedView.id, updates)}
-                  />
-                </div>
+                  </SettingsTabContent>
+                  <SettingsTabContent value="groups" scrollable>
+                    {groupEditorOpen ? (
+                      <GroupModal
+                        key={`${selectedView.id}:groups`}
+                        embedded
+                        properties={collection.properties || []}
+                        collections={collections}
+                        currentGroups={Array.isArray(selectedView.groups) ? selectedView.groups : []}
+                        initialGroupTotalsByGroupId={selectedView.groupTotalsByGroupId || {}}
+                        initialGroupDisplayModes={selectedView.groupDisplayModes || {}}
+                        initialGroupDisplayColumnCounts={selectedView.groupDisplayColumnCounts || {}}
+                        initialGroupTabStyleFieldIds={selectedView.groupTabStyleFieldIds || {}}
+                        initialDefaultGroupDisplayMode={selectedView.groupDisplayMode || 'accordion'}
+                        initialDefaultGroupDisplayColumnCount={selectedView.groupDisplayColumnCount || 3}
+                        onClose={() => setGroupEditorOpen(false)}
+                        onSave={(groups, groupTotalsByGroupId, groupDisplayModes, groupDisplayColumnCounts, groupTabStyleFieldIds) => {
+                          onUpdateView?.(selectedView.id, {
+                            groups,
+                            groupTotalsByGroupId,
+                            groupDisplayModes,
+                            groupDisplayColumnCounts,
+                            groupTabStyleFieldIds,
+                            groupDisplayMode: groups[0] ? (groupDisplayModes[groups[0]] || 'accordion') : 'accordion',
+                            groupDisplayColumnCount: groups[0] ? (groupDisplayColumnCounts[groups[0]] || 3) : 3,
+                          });
+                          setGroupEditorOpen(false);
+                        }}
+                      />
+                    ) : (
+                      <div className="space-y-3">
+                        <p className="text-sm text-muted-foreground">
+                          {Array.isArray(selectedView.groups) && selectedView.groups.length
+                            ? `${selectedView.groups.length} niveau${selectedView.groups.length > 1 ? 'x' : ''} de groupage configuré${selectedView.groups.length > 1 ? 's' : ''}.`
+                            : 'Aucun groupage configuré pour cette vue.'}
+                        </p>
+                        <Button type="button" variant="outline" onClick={() => setGroupEditorOpen(true)}><Layers size={14} /> Configurer le groupage</Button>
+                      </div>
+                    )}
+                  </SettingsTabContent>
+                  <SettingsTabContent value="display" scrollable>
+                    <div className="space-y-5">
+                      <ViewSettingsPanel view={selectedView} collection={collection} properties={viewProperties} collections={collections}
+                        views={{ [collection.id]: views }} onUpdate={(updates) => onUpdateView?.(selectedView.id, updates)} />
+                      {selectedView.type === 'calendar' && calendarCollections.length > 0 ? (
+                        <FormField label="Champs visibles par collection" hint="Choisis les champs affichés dans les événements de chaque collection du calendrier.">
+                          <div className="space-y-3">
+                            {calendarCollections.map((calendarCollection: any) => {
+                              const properties = calendarCollection.properties || [];
+                              const visibleIds = Array.isArray(calendarCollection.defaultVisibleFieldIds)
+                                ? calendarCollection.defaultVisibleFieldIds
+                                : properties[0] ? [properties[0].id] : [];
+                              return (
+                                <section key={calendarCollection.id} className="rounded-lg border border-border p-3">
+                                  <h4 className="mb-2 text-sm font-semibold">{calendarCollection.name}</h4>
+                                  <div className="grid gap-1 sm:grid-cols-2">
+                                    {properties.map((property: any) => {
+                                      const visible = visibleIds.includes(property.id);
+                                      return (
+                                        <FormCheckbox key={property.id} label={property.name} checked={visible} onChange={(checked) => {
+                                          const next = checked
+                                            ? Array.from(new Set([...visibleIds, property.id]))
+                                            : visibleIds.filter((id: string) => id !== property.id);
+                                          updateCollectionVisibleFields(calendarCollection.id, next);
+                                        }} />
+                                      );
+                                    })}
+                                    {properties.length === 0 && <p className="text-xs text-muted-foreground">Aucun champ dans cette collection.</p>}
+                                  </div>
+                                </section>
+                              );
+                            })}
+                          </div>
+                        </FormField>
+                      ) : (
+                      <FormField label="Champs visibles" hint="Glisse les champs pour changer leur ordre. Décoche un champ pour le masquer dans cette vue.">
+                        <DraggableList
+                          items={orderedViewProperties}
+                          getId={(property: any) => property.id}
+                          onReorder={(next) => onUpdateView?.(selectedView.id, { fieldOrder: next.map((property: any) => property.id) })}
+                          renderContainer={(children) => <div className="grid gap-1 rounded-lg border border-border p-2 sm:grid-cols-2">{children}</div>}
+                          renderItem={(property: any) => {
+                            const hiddenFields = Array.isArray(selectedView.hiddenFields) ? selectedView.hiddenFields : [];
+                            const visible = !hiddenFields.includes(property.id);
+                            return (
+                              <div className="flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-xs hover:bg-muted/40">
+                                <Icons.GripVertical size={13} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+                                <span className="min-w-0 flex-1 truncate">{property.name}</span>
+                                <Button type="button" role="checkbox" aria-checked={visible} aria-label={`${visible ? 'Masquer' : 'Afficher'} ${property.name}`}
+                                  variant="outline" size="sm" className={`size-4 shrink-0 rounded-[4px] border p-0 ${visible ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/40 text-transparent'}`}
+                                  onClick={() => onUpdateView?.(selectedView.id, { hiddenFields: visible ? [...hiddenFields, property.id] : hiddenFields.filter((id: string) => id !== property.id) })}>
+                                  {visible && <Icons.Check size={10} strokeWidth={3} />}
+                                </Button>
+                              </div>
+                            );
+                          }}
+                        />
+                      </FormField>
+                      )}
+                      <FormField label="Groupes de champs dans le nouvel élément" hint="Choisis si les groupes de champs s’affichent empilés ou sous forme d’onglets.">
+                        <FormSelect value={String(selectedView.fieldGroupsLayout || 'stacked')} onChange={(layout) => onUpdateView?.(selectedView.id, { fieldGroupsLayout: layout })}
+                          options={[{ value: 'stacked', label: 'Empilés' }, { value: 'tabs', label: 'Onglets' }]} />
+                      </FormField>
+                      {selectedView.type !== 'calendar' && (
+                        <section className="space-y-3 rounded-lg border border-border p-3">
+                          <div>
+                            <h4 className="text-sm font-semibold">Groupes de champs</h4>
+                            <p className="mt-1 text-xs text-muted-foreground">Organise les propriétés affichées dans le nouvel élément.</p>
+                          </div>
+                          {(Array.isArray(selectedView.fieldGroups) ? selectedView.fieldGroups : []).map((group: any, groupIndex: number) => {
+                            const fieldGroups = Array.isArray(selectedView.fieldGroups) ? selectedView.fieldGroups : [];
+                            const assignedFieldIds = new Set(fieldGroups.flatMap((entry: any) => entry.fieldIds || []));
+                            const availableProperties = viewProperties.filter((property: any) =>
+                              !assignedFieldIds.has(property.id) && property.type !== 'relation' && property.id !== viewProperties[0]?.id
+                            );
+                            const updateGroups = (nextGroups: any[]) => onUpdateView?.(selectedView.id, { fieldGroups: nextGroups });
+                            return (
+                              <div key={group.id} className="space-y-2 rounded-lg border border-border/70 bg-muted/15 p-2.5">
+                                <div className="flex min-w-0 items-center gap-2">
+                                  <FormInput aria-label={`Nom du groupe ${groupIndex + 1}`} value={group.label || ''} placeholder={`Groupe ${groupIndex + 1}`}
+                                    onChange={(event) => updateGroups(fieldGroups.map((entry: any) => entry.id === group.id ? { ...entry, label: event.target.value } : entry))} />
+                                  <IconButton label={`Supprimer le groupe ${group.label || groupIndex + 1}`} className="h-8 w-8 text-destructive"
+                                    onClick={() => updateGroups(fieldGroups.filter((entry: any) => entry.id !== group.id))}><Icons.Trash2 size={14} /></IconButton>
+                                </div>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {(group.fieldIds || []).map((fieldId: string) => {
+                                    const property = viewProperties.find((entry: any) => entry.id === fieldId);
+                                    return property ? (
+                                      <span key={fieldId} className="inline-flex max-w-full items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-xs">
+                                        <span className="truncate">{property.name}</span>
+                                        <IconButton label={`Retirer ${property.name} du groupe`} className="h-5 w-5" onClick={() => updateGroups(fieldGroups.map((entry: any) => entry.id === group.id ? { ...entry, fieldIds: entry.fieldIds.filter((id: string) => id !== fieldId) } : entry))}>
+                                          <Icons.X size={11} />
+                                        </IconButton>
+                                      </span>
+                                    ) : null;
+                                  })}
+                                </div>
+                                <FormSelect value="" onChange={(fieldId) => {
+                                  if (!fieldId) return;
+                                  updateGroups(fieldGroups.map((entry: any) => entry.id === group.id ? { ...entry, fieldIds: [...(entry.fieldIds || []), fieldId] } : entry));
+                                }} options={[{ value: '', label: 'Ajouter un champ…' }, ...availableProperties.map((property: any) => ({ value: property.id, label: property.name }))]} />
+                              </div>
+                            );
+                          })}
+                          <Button type="button" variant="outline" size="sm" onClick={() => {
+                            const fieldGroups = Array.isArray(selectedView.fieldGroups) ? selectedView.fieldGroups : [];
+                            onUpdateView?.(selectedView.id, { fieldGroups: [...fieldGroups, { id: `group_${Date.now()}`, label: `Groupe ${fieldGroups.length + 1}`, fieldIds: [] }] });
+                          }}><Icons.Plus size={14} /> Ajouter un groupe</Button>
+                        </section>
+                      )}
+                    </div>
+                  </SettingsTabContent>
+                  {['table', 'kanban'].includes(selectedView.type) && <SettingsTabContent value="totals" scrollable>
+                    <ViewTotalsSettings view={selectedView} properties={viewProperties} collections={collections} items={collection.items || []}
+                      onUpdate={(updates) => onUpdateView?.(selectedView.id, updates)} />
+                  </SettingsTabContent>}
+                </SettingsTabs>
               )}
               {views.length > 0 && !selectedView && (
                 <div role="status" className="rounded-lg border border-dashed border-border p-4 text-sm text-muted-foreground">
