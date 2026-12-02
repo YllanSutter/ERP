@@ -23,6 +23,7 @@ import type { GlobalDateFilter } from '@/lib/hooks/useDashboardItemData';
 import DashboardModuleWrapper from './DashboardModuleWrapper';
 import DashboardModuleConfigPanel from './DashboardModuleConfigPanel';
 import DashboardAddModule from './DashboardAddModule';
+import { duplicateDashboardModule } from '@/lib/utils/dashboardUtils';
 
 import type { DashboardRendererProps } from '@/lib/dashboardRegistry';
 
@@ -98,6 +99,17 @@ const DashboardView: React.FC<Props> = ({
     (module: DashboardModuleConfig) => {
       const modules = [...(dashboard?.modules ?? []), module];
       patchModules(modules);
+    },
+    [dashboard?.modules, patchModules]
+  );
+
+  const handleDuplicateModule = useCallback(
+    (moduleId: string) => {
+      const modules = dashboard?.modules ?? [];
+      const source = modules.find((module) => module.id === moduleId);
+      if (!source) return;
+      const order = Math.max(-1, ...modules.map((module) => module.layout.order)) + 1;
+      patchModules([...modules, duplicateDashboardModule(source, uuidv4(), order)]);
     },
     [dashboard?.modules, patchModules]
   );
@@ -306,6 +318,7 @@ const DashboardView: React.FC<Props> = ({
                   onShowNewItemModal={onShowNewItemModal}
                   onConfigOpen={() => setConfiguringModuleId(module.id)}
                   onDelete={() => handleDeleteModule(module.id)}
+                  onDuplicate={() => handleDuplicateModule(module.id)}
                   onMoveUp={() => handleMoveModule(module.id, 'up')}
                   onMoveDown={() => handleMoveModule(module.id, 'down')}
                   recapAssignments={dashboard?.recapAssignments}

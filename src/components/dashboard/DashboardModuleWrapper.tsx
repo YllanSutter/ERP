@@ -5,7 +5,7 @@
 
 import React, { useMemo } from 'react';
 import {
-  Settings2, Trash2, GripVertical, ChevronUp, ChevronDown,
+  Settings2, Trash2, GripVertical, ChevronUp, ChevronDown, Copy,
   BarChart2, Table2, Columns, CalendarDays, List, Gauge, LayoutGrid
 } from 'lucide-react';
 import {
@@ -53,6 +53,7 @@ interface Props {
   onShowNewItemModal?: (collection: any, item?: any) => void;
   onConfigOpen: () => void;
   onDelete: () => void;
+  onDuplicate?: () => void;
   onMoveUp: () => void;
   onMoveDown: () => void;
   recapAssignments?: RecapAssignments;
@@ -77,6 +78,7 @@ const DashboardModuleWrapper: React.FC<Props> = ({
   onShowNewItemModal,
   onConfigOpen,
   onDelete,
+  onDuplicate,
   onMoveUp,
   onMoveDown,
   onUpdateModule,
@@ -149,6 +151,15 @@ const DashboardModuleWrapper: React.FC<Props> = ({
             >
               <ChevronDown size={13} />
             </button>
+            {onDuplicate && <button
+              type="button"
+              onClick={onDuplicate}
+              className="p-1 rounded hover:bg-accent text-muted-foreground hover:text-foreground"
+              aria-label="Dupliquer le module"
+              title="Dupliquer le module"
+            >
+              <Copy size={13} />
+            </button>}
             {isEditMode && <button
               onClick={onConfigOpen}
               className="p-1 rounded hover:bg-accent text-muted-foreground hover:text-primary"

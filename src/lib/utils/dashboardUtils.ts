@@ -18,11 +18,21 @@ import {
 import { fr } from 'date-fns/locale';
 import {
   AggregationType,
+  DashboardModuleConfig,
   DateGrouping,
   GlobalDatePreset,
   ModuleFilter,
 } from '@/lib/dashboardTypes';
 import { Property, Item } from '@/lib/types';
+
+export function duplicateDashboardModule(
+  module: DashboardModuleConfig,
+  id: string,
+  order: number
+): DashboardModuleConfig {
+  const duplicate = structuredClone(module);
+  return { ...duplicate, id, layout: { ...duplicate.layout, order } };
+}
 
 // ---------------------------------------------------------------------------
 // Plage de dates

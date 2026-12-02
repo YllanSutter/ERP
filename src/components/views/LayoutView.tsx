@@ -20,6 +20,7 @@ import DashboardModuleConfigPanel from '@/components/dashboard/DashboardModuleCo
 import DashboardModuleWrapper from '@/components/dashboard/DashboardModuleWrapper';
 import { IconButton } from '@/components/ui/icon-button';
 import { Button } from '@/components/ui/button';
+import { duplicateDashboardModule } from '@/lib/utils/dashboardUtils';
 
 const panelIcons = {
   table: Table2,
@@ -79,6 +80,14 @@ const LayoutView: React.FC<ViewRendererProps> = ({
   };
   const updateModule = (id: string, patch: Partial<DashboardModuleConfig>) =>
     saveModules(modules.map((module) => module.id === id ? { ...module, ...patch } : module));
+  const duplicateModule = (module: DashboardModuleConfig) => {
+    const duplicate = duplicateDashboardModule(module, uuidv4(), modules.length);
+    const duplicateKey = `module:${duplicate.id}`;
+    const nextOrder = [...order];
+    const sourceIndex = nextOrder.indexOf(`module:${module.id}`);
+    nextOrder.splice(sourceIndex === -1 ? nextOrder.length : sourceIndex + 1, 0, duplicateKey);
+    onUpdateView({ layoutModules: [...modules, duplicate], layoutOrder: nextOrder });
+  };
   const moveEntry = (index: number, offset: number) => onUpdateView({ layoutOrder: moveLayoutEntry(order, index, offset) });
 
   return (
@@ -138,6 +147,7 @@ const LayoutView: React.FC<ViewRendererProps> = ({
                   onShowNewItemModal={onShowNewItemModalForCollection}
                   onConfigOpen={() => setConfiguringId(module.id)}
                   onDelete={() => saveModules(modules.filter(({ id }) => id !== module.id))}
+                  onDuplicate={() => duplicateModule(module)}
                   onMoveUp={() => moveEntry(index, -1)}
                   onMoveDown={() => moveEntry(index, 1)}
                   onUpdateModule={canConfigureLayout ? (patch) => updateModule(module.id, patch) : undefined}
