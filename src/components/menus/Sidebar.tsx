@@ -227,7 +227,8 @@ const Sidebar: React.FC<SidebarProps> = ({
             key={`${action.title}-${idx}`}
             onClick={action.onClick}
             label={action.title}
-            className={cn('absolute right-2 h-7 w-7 opacity-0 group-hover:opacity-100', action.className)}
+            data-sidebar="menu-action"
+            className={cn('absolute right-2 top-1/2 h-7 w-7 -translate-y-1/2 opacity-0 transition-opacity duration-200 group-hover/row:opacity-60 focus-visible:opacity-100', action.className)}
           >
             {action.icon}
           </IconButton>
@@ -262,7 +263,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     contextMenu?: React.ReactNode;
   }) => {
     const row = (
-      <SidebarMenuItem key={itemKey} className={cn('relative', itemClassName)}>
+      <SidebarMenuItem key={itemKey} className={cn('relative', actions?.length && 'group/row', itemClassName)}>
         <SidebarMenuButton
           onClick={() => {
             onClick();
@@ -395,7 +396,6 @@ const Sidebar: React.FC<SidebarProps> = ({
               icon: LayoutDashboard,
               label: db.name,
               onClick: () => onSelectDashboard(db.id),
-              itemClassName: 'group',
               actions: [
                 {
                   title: 'Dupliquer',
@@ -440,7 +440,6 @@ const Sidebar: React.FC<SidebarProps> = ({
                 label: col.name,
                 onClick: () => onSelectCollection(col.id),
                 active: activeCollection === col.id,
-                itemClassName: 'group',
                 right: (
                   <span className="text-xs text-neutral-500 bg-white/5 px-2 py-1 rounded">
                     {col.items.length}

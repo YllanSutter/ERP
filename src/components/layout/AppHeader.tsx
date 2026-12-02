@@ -16,7 +16,6 @@ import type { SaveStatus } from '@/lib/saveQueue';
 import { SidebarTrigger } from '@/components/ui/sidebar';
 import { useAnimatedBackdrop } from '@/lib/hooks/useAnimatedBackdrop';
 import { IconButton } from '@/components/ui/icon-button';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 interface AppHeaderProps {
   impersonatedRoleId: string | null;
