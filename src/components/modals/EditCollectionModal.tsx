@@ -16,6 +16,7 @@ import { IconButton } from '@/components/ui/icon-button';
 import { COMPACT_OPERATOR_LABELS } from '@/components/modals/modalLib';
 import { Filter, Layers, Sigma, Table, Eye } from 'lucide-react';
 import type { ViewDefinition } from '@/lib/views';
+import { getTemplateDisplayFieldIds, getTemplatePrefillFieldIds } from '@/lib/collectionTemplates';
 
 interface EditCollectionModalProps {
   onClose: () => void;
@@ -102,7 +103,15 @@ const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSa
   };
 
   const addTemplate = () => {
-    const template = { id: `collection_tpl_${Date.now()}`, name: '', fieldIds: [], values: {} };
+    const fieldIds = (collection.properties || []).map((property: any) => property.id);
+    const template = {
+      id: `collection_tpl_${Date.now()}`,
+      name: '',
+      fieldIds,
+      displayFieldIds: fieldIds,
+      prefillFieldIds: [],
+      values: {},
+    };
     setCollectionTemplates(previous => [...previous, template]);
     setActiveTemplateId(template.id);
   };
@@ -427,7 +436,7 @@ const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSa
         <SettingsTabContent value="templates" scrollable>
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-3">
-              <div className="text-sm text-muted-foreground">Les champs cochés seront affichés dans la fiche. Leur valeur utilise l’éditeur correspondant au type du champ.</div>
+              <div className="text-sm text-muted-foreground">Choisis séparément les champs affichés dans la fiche et ceux que le template préremplit.</div>
               <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={addTemplate}>
                 <Icons.Plus size={14} /> Ajouter
               </Button>
@@ -436,7 +445,8 @@ const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSa
               <SettingsTabs value={activeTemplateId} onValueChange={setActiveTemplateId} label="Templates de collection" appearance="underline"
                 items={collectionTemplates.map((template, index) => ({ id: template.id, label: template.name?.trim() || `Template ${index + 1}`, icon: Icons.Sparkles }))}>
                 {collectionTemplates.map((template, index) => {
-                  const fieldIds = Array.isArray(template.fieldIds) ? template.fieldIds : [];
+                  const displayFieldIds = getTemplateDisplayFieldIds(template, collection.properties || []);
+                  const prefillFieldIds = getTemplatePrefillFieldIds(template);
                   const values = template.values && typeof template.values === 'object' ? template.values : {};
                   return <SettingsTabContent key={template.id || index} value={template.id} scrollable>
                     <section className="overflow-hidden rounded-xl border border-border">
@@ -451,17 +461,15 @@ const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSa
                       </div>
                       <div className="max-h-[55vh] space-y-2 overflow-y-auto p-3">
                         {(collection.properties || []).map((prop: any) => {
-                          const included = fieldIds.includes(prop.id);
-                          const updateFieldList = (checked: boolean) => {
-                            const next = checked ? Array.from(new Set([...fieldIds, prop.id])) : fieldIds.filter((id: string) => id !== prop.id);
-                            const nextValues = { ...values };
-                            const nextDateDefaults = { ...(template.dateDefaults || {}) };
-                            if (!checked) {
-                              delete nextValues[prop.id];
-                              delete nextValues[`${prop.id}_duration`];
-                              delete nextDateDefaults[prop.id];
-                            }
-                            updateTemplate(index, { fieldIds: next, values: nextValues, dateDefaults: nextDateDefaults });
+                          const displayed = displayFieldIds.includes(prop.id);
+                          const prefilled = prefillFieldIds.includes(prop.id);
+                          const updateDisplayFields = (checked: boolean) => {
+                            const next = checked ? Array.from(new Set([...displayFieldIds, prop.id])) : displayFieldIds.filter((id: string) => id !== prop.id);
+                            updateTemplate(index, { displayFieldIds: next, fieldIds: next, prefillFieldIds });
+                          };
+                          const updatePrefillFields = (checked: boolean) => {
+                            const next = checked ? Array.from(new Set([...prefillFieldIds, prop.id])) : prefillFieldIds.filter((id: string) => id !== prop.id);
+                            updateTemplate(index, { prefillFieldIds: next });
                           };
                           const currentValue = values[prop.id] ?? (['multiselect', 'multi_select'].includes(prop.type) ? [] : prop.type === 'checkbox' || prop.type === 'boolean' ? false : '');
                           const savedDateParts = template.dateDefaults?.[prop.id];
@@ -473,9 +481,12 @@ const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSa
                               ? Number(values[`${prop.id}_duration`]) : null,
                           };
                           return <div key={prop.id} className="rounded-lg border border-border/70 p-2.5">
-                            <FormCheckbox label={<span className="flex items-center gap-2">{prop.name}<span className="text-[10px] text-muted-foreground">{prop.type === 'relation' ? 'Relation' : prop.type}</span></span>}
-                              checked={included} onChange={updateFieldList} />
-                            {included && prop.type === 'date' && <div className="ml-6 mt-3 space-y-3">
+                            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                              <FormCheckbox label={<span className="flex items-center gap-2">{prop.name}<span className="text-[10px] text-muted-foreground">{prop.type === 'relation' ? 'Relation' : prop.type}</span></span>}
+                                checked={displayed} onChange={updateDisplayFields} />
+                              <FormCheckbox label="Préremplir ce champ" checked={prefilled} onChange={updatePrefillFields} />
+                            </div>
+                            {prefilled && prop.type === 'date' && <div className="ml-6 mt-3 space-y-3">
                               <p className="text-xs text-muted-foreground">Choisis les éléments que le template doit préremplir.</p>
                               <div className="grid gap-2 sm:grid-cols-3">
                                 <FormCheckbox label="Jour" checked={dateParts.day !== 'none'} onChange={checked => updateTemplateDateParts(index, prop.id, {
@@ -513,7 +524,7 @@ const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSa
                                 </select>
                               </label>}
                             </div>}
-                            {included && prop.type !== 'date' && <div className="ml-6 mt-2">
+                            {prefilled && prop.type !== 'date' && <div className="ml-6 mt-2">
                               <EditableProperty property={prop} value={currentValue}
                                 onChange={value => updateTemplateValue(index, prop.id, value)}
                                 onRelationChange={(_property: any, updatedItem: any, value: any) => {

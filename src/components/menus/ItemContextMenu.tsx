@@ -8,6 +8,7 @@ import { SettingsDialog } from '@/components/ui/settings-panel';
 import { Button } from '@/components/ui/button';
 import { normalizeColor } from '@/lib/utils/colorUtils';
 import { applyCollectionTemplateDateParts } from '@/lib/collectionTemplateDates';
+import { getTemplatePrefillFieldIds } from '@/lib/collectionTemplates';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 export interface ItemContextMenuProps {
@@ -45,10 +46,10 @@ const ItemContextMenu: React.FC<ItemContextMenuProps> = ({
   const entryClass = 'flex select-none items-center gap-2 rounded-sm px-2 py-1.5 text-sm outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50';
   const entries = <>
     <Item onSelect={() => onViewDetail(item)} className={entryClass}><Eye size={14} /><span>Détails</span></Item>
-    {canEdit && onEdit && collectionTemplates.some((template: any) => template?.fieldIds?.length) && <>
+    {canEdit && onEdit && collectionTemplates.some((template: any) => getTemplatePrefillFieldIds(template).length > 0) && <>
       <Separator className="my-1 h-px bg-border" />
       <Item onSelect={() => {
-        setSelectedTemplateId(collectionTemplates.find((template: any) => template?.fieldIds?.length)?.id || '');
+        setSelectedTemplateId(collectionTemplates.find((template: any) => getTemplatePrefillFieldIds(template).length > 0)?.id || '');
         setTemplateDialogOpen(true);
       }} className={entryClass}><Sparkles size={14} /><span>Appliquer un template…</span></Item>
     </>}
@@ -96,8 +97,9 @@ const ItemContextMenu: React.FC<ItemContextMenuProps> = ({
           <DialogDescription>Choisis un template, puis confirme pour remplacer les valeurs correspondantes de cet item.</DialogDescription>
         </DialogHeader>
         <div className="max-h-[45vh] space-y-2 overflow-y-auto">
-          {collectionTemplates.filter((template: any) => template?.fieldIds?.length).map((template: any, index: number) => {
-            const names = template.fieldIds.map((id: string) => activeCollection?.properties?.find((prop: any) => prop.id === id)?.name).filter(Boolean);
+          {collectionTemplates.filter((template: any) => getTemplatePrefillFieldIds(template).length > 0).map((template: any, index: number) => {
+            const templateFieldIds = getTemplatePrefillFieldIds(template);
+            const names = templateFieldIds.map((id: string) => activeCollection?.properties?.find((prop: any) => prop.id === id)?.name).filter(Boolean);
             return (
               <label key={template.id || index} className={`block cursor-pointer rounded-lg border p-3 ${selectedTemplateId === template.id ? 'border-brand-500 bg-brand-500/5' : 'border-border'}`}>
                 <span className="flex items-start gap-3">
@@ -117,8 +119,9 @@ const ItemContextMenu: React.FC<ItemContextMenuProps> = ({
             const template = collectionTemplates.find((candidate: any) => candidate.id === selectedTemplateId);
             if (!template) return;
             const updates = template.values && typeof template.values === 'object' ? template.values : {};
+            const templateFieldIds = getTemplatePrefillFieldIds(template);
             const nextItem = { ...item, collectionTemplateId: template.id };
-            template.fieldIds.forEach((fieldId: string) => {
+            templateFieldIds.forEach((fieldId: string) => {
               const prop = activeCollection?.properties?.find((candidate: any) => candidate.id === fieldId);
               if (!prop) return;
               if (prop.type === 'date' && Object.prototype.hasOwnProperty.call(template.dateDefaults || {}, prop.id)) {

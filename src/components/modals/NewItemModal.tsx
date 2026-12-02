@@ -3,6 +3,7 @@ import { usePinnedItemFields } from '@/lib/hooks/usePinnedItemFields';
 import { PinnedFieldsSettings, PinnedFieldsHeader } from './PinnedItemFields';
 import { generateId } from '@/lib/utils/id';
 import { applyCollectionTemplateDateParts } from '@/lib/collectionTemplateDates';
+import { getTemplateDisplayFieldIds, getTemplatePrefillFieldIds } from '@/lib/collectionTemplates';
 import { getSteamBundleConfig } from '@/lib/plugins/steam/collectionRoles';
 import { SteamExchangeEditor } from '@/lib/plugins/steam/SteamExchangeEditor';
 import { STEAM_EXCHANGE_FIELD, canReceiveSteamGame, createSteamExchangeDraft, steamExchanges } from '@/lib/plugins/steam/exchanges';
@@ -986,10 +987,8 @@ const NewItemModal: React.FC<NewItemModalProps> = ({
     ? selectedCollection.collectionTemplates
     : [];
   const activeCollectionTemplate = collectionTemplates.find((template: any) => template.id === activeCollectionTemplateId);
-  const configuredVisibleFieldIds = Array.isArray(activeCollectionTemplate?.fieldIds)
-    ? activeCollectionTemplate.fieldIds
-    : [];
-  const propsList = activeCollectionTemplate && configuredVisibleFieldIds.length > 0
+  const configuredVisibleFieldIds = getTemplateDisplayFieldIds(activeCollectionTemplate, allPropsList);
+  const propsList = activeCollectionTemplate
     ? allPropsList.filter((prop: any) => configuredVisibleFieldIds.includes(prop.id))
     : allPropsList;
   const titleCandidates = allPropsList.filter((prop: any) => prop.type !== 'relation' && prop.type !== 'rich_text');
@@ -1005,7 +1004,7 @@ const NewItemModal: React.FC<NewItemModalProps> = ({
     let nextData = { ...formData, collectionTemplateId: template.id };
     const nextAutoFilled = { ...templateAutoFilled };
     const values = template.values && typeof template.values === 'object' ? template.values : {};
-    const templateFieldIds = new Set(Array.isArray(template.fieldIds) ? template.fieldIds : []);
+    const templateFieldIds = new Set(getTemplatePrefillFieldIds(template));
     (selectedCollection.properties || []).forEach((prop: any) => {
       if (!templateFieldIds.has(prop.id)) return;
       if (prop.type === 'date' && Object.prototype.hasOwnProperty.call(template.dateDefaults || {}, prop.id)) {
@@ -1424,7 +1423,9 @@ const NewItemModal: React.FC<NewItemModalProps> = ({
           <div className="ml-auto flex max-w-full shrink-0 flex-wrap items-center justify-end gap-1">
             {collectionTemplates.length > 0 && (
               <Button type="button" variant="outline" size="sm" onClick={() => {
-                setCollectionTemplateSelection(activeCollectionTemplateId || collectionTemplates.find((template: any) => template.fieldIds?.length)?.id || '');
+                setCollectionTemplateSelection(activeCollectionTemplateId || collectionTemplates.find((template: any) =>
+                  getTemplateDisplayFieldIds(template, selectedCollection.properties || []).length || getTemplatePrefillFieldIds(template).length
+                )?.id || '');
                 setCollectionTemplateDialogOpen(true);
               }}>
                 <Sparkles size={14} />
@@ -2312,12 +2313,13 @@ const NewItemModal: React.FC<NewItemModalProps> = ({
           </DialogHeader>
           <div className="max-h-[50vh] space-y-2 overflow-y-auto">
             {collectionTemplates.map((template: any, index: number) => {
-              const fieldIds = Array.isArray(template.fieldIds) ? template.fieldIds : [];
+              const fieldIds = getTemplateDisplayFieldIds(template, selectedCollection.properties || []);
+              const prefillFieldIds = getTemplatePrefillFieldIds(template);
               const templateFields = fieldIds.map((id: string) => selectedCollection.properties?.find((prop: any) => prop.id === id)).filter(Boolean);
               return (
                 <label key={template.id || index} className={cn('block cursor-pointer rounded-lg border p-3 transition-colors', collectionTemplateSelection === template.id ? 'border-brand-500 bg-brand-500/5' : 'border-border hover:bg-muted/30')}>
                   <span className="flex items-start gap-3">
-                    <input type="radio" name="collection-template" className="mt-1" value={template.id} checked={collectionTemplateSelection === template.id} disabled={!fieldIds.length} onChange={() => setCollectionTemplateSelection(template.id)} />
+                    <input type="radio" name="collection-template" className="mt-1" value={template.id} checked={collectionTemplateSelection === template.id} disabled={!fieldIds.length && !prefillFieldIds.length} onChange={() => setCollectionTemplateSelection(template.id)} />
                     <span className="min-w-0">
                       <span className="block text-sm font-medium">{template.name?.trim() || `Template ${index + 1}`}</span>
                       <span className="mt-1 block text-xs text-muted-foreground">{templateFields.length} champ{templateFields.length > 1 ? 's' : ''} affiché{templateFields.length > 1 ? 's' : ''}</span>

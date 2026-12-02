@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/context-menu';
 import { Item, Property, Collection } from '@/lib/types';
 import { applyCollectionTemplateDateParts } from '@/lib/collectionTemplateDates';
+import { getTemplatePrefillFieldIds } from '@/lib/collectionTemplates';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
@@ -74,7 +75,9 @@ const TableItemRow: React.FC<TableItemRowProps> = ({
 }) => {
   const [templateDialogOpen, setTemplateDialogOpen] = useState(false);
   const [selectedTemplateId, setSelectedTemplateId] = useState('');
-  const collectionTemplates = Array.isArray(collection?.collectionTemplates) ? collection.collectionTemplates.filter((template: any) => Array.isArray(template.fieldIds) && template.fieldIds.length > 0) : [];
+  const collectionTemplates = Array.isArray(collection?.collectionTemplates)
+    ? collection.collectionTemplates.filter((template: any) => getTemplatePrefillFieldIds(template).length > 0)
+    : [];
   const RowComponent = animate ? motion.tr : 'tr';
   const motionProps = animate
     ? {
@@ -344,7 +347,8 @@ const TableItemRow: React.FC<TableItemRowProps> = ({
         </DialogHeader>
         <div className="max-h-[45vh] space-y-2 overflow-y-auto">
           {collectionTemplates.map((template: any, index: number) => {
-            const names = template.fieldIds.map((id: string) => collection?.properties?.find((prop: any) => prop.id === id)?.name).filter(Boolean);
+            const templateFieldIds = getTemplatePrefillFieldIds(template);
+            const names = templateFieldIds.map((id: string) => collection?.properties?.find((prop: any) => prop.id === id)?.name).filter(Boolean);
             return (
               <label key={template.id || index} className={`block cursor-pointer rounded-lg border p-3 ${selectedTemplateId === template.id ? 'border-brand-500 bg-brand-500/5' : 'border-border'}`}>
                 <span className="flex items-start gap-3">
@@ -364,8 +368,9 @@ const TableItemRow: React.FC<TableItemRowProps> = ({
             const template = collectionTemplates.find((candidate: any) => candidate.id === selectedTemplateId);
             if (!template) return;
             const values = template.values && typeof template.values === 'object' ? template.values : {};
+            const templateFieldIds = getTemplatePrefillFieldIds(template);
             const updated = { ...item, collectionTemplateId: template.id } as Record<string, any>;
-            template.fieldIds.forEach((fieldId: string) => {
+            templateFieldIds.forEach((fieldId: string) => {
               const prop = collection?.properties?.find((candidate: any) => candidate.id === fieldId);
               if (!prop) return;
               if (prop.type === 'date' && Object.prototype.hasOwnProperty.call(template.dateDefaults || {}, prop.id)) {

@@ -31,6 +31,7 @@ import { useAuth } from '@/auth/AuthProvider';
 import WorkspaceSwitcher from '@/components/menus/WorkspaceSwitcher';
 import { IconButton } from '@/components/ui/icon-button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu';
 
 interface SidebarProps {
   collections: any[];
@@ -246,6 +247,7 @@ const Sidebar: React.FC<SidebarProps> = ({
     labelClassName = 'text-[13px] font-medium flex-1 text-left truncate',
     itemClassName,
     actions,
+    contextMenu,
   }: {
     itemKey: string;
     icon: any;
@@ -257,25 +259,36 @@ const Sidebar: React.FC<SidebarProps> = ({
     labelClassName?: string;
     itemClassName?: string;
     actions?: Array<{ title: string; onClick: (e: React.MouseEvent) => void; className?: string; icon: React.ReactNode }>;
-  }) => (
-    <SidebarMenuItem key={itemKey} className={itemClassName}>
-      <SidebarMenuButton
-        onClick={() => {
-          onClick();
-          if (isMobile) setOpenMobile(false);
-        }}
-        isActive={!!active}
-        size="default"
-        tooltip={label}
-        className={sharedButtonClass}
-      >
-        <Icon size={14} className={iconClassName} />
-        {!collapsed && <span className={labelClassName}>{label}</span>}
-        {!collapsed && right}
-      </SidebarMenuButton>
-      <RowActions actions={actions} />
-    </SidebarMenuItem>
-  );
+    contextMenu?: React.ReactNode;
+  }) => {
+    const row = (
+      <SidebarMenuItem key={itemKey} className={cn('relative', itemClassName)}>
+        <SidebarMenuButton
+          onClick={() => {
+            onClick();
+            if (isMobile) setOpenMobile(false);
+          }}
+          isActive={!!active}
+          size="default"
+          tooltip={label}
+          className={sharedButtonClass}
+        >
+          <Icon size={14} className={iconClassName} />
+          {!collapsed && <span className={labelClassName}>{label}</span>}
+          {!collapsed && right}
+        </SidebarMenuButton>
+        <RowActions actions={actions} />
+      </SidebarMenuItem>
+    );
+
+    if (!contextMenu) return row;
+    return (
+      <ContextMenu key={itemKey}>
+        <ContextMenuTrigger asChild>{row}</ContextMenuTrigger>
+        <ContextMenuContent className="min-w-[200px]">{contextMenu}</ContextMenuContent>
+      </ContextMenu>
+    );
+  };
 
   return (
     <SidebarRoot
@@ -469,6 +482,15 @@ const Sidebar: React.FC<SidebarProps> = ({
                       labelClassName={row.labelClassName}
                       itemClassName={row.itemClassName}
                       actions={row.actions}
+                      contextMenu={section.key === 'collections' && (
+                        <ContextMenuItem onSelect={() => {
+                          const collection = visibleCollections.find((entry) => entry.id === row.key);
+                          if (collection) onEditCollection(collection);
+                        }}>
+                          <Settings size={14} />
+                          Paramètres de la collection
+                        </ContextMenuItem>
+                      )}
                     />
                   ))}
                 </SidebarMenu>
