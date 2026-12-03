@@ -199,7 +199,9 @@ const TableView: React.FC<TableViewProps> = ({
     if (!ctx || Object.keys(ctx).length === 0) return;
     const serialized = JSON.stringify([collection?.id, paginationStorageKey, groups, ctx || null, groupPath]);
     if (serialized === lastEmittedGroupContextRef.current) return;
+    const source = lastEmittedGroupContextRef.current === null ? 'chargement initial' : 'changement de groupage';
     lastEmittedGroupContextRef.current = serialized;
+    console.debug('[Groupage actif]', { source, groupPath, context: ctx });
     onGroupContextChangeRef.current(ctx, groupPath);
   }, [collection?.id, groups, paginationStorageKey]);
 

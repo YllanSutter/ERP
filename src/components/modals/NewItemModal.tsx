@@ -579,6 +579,7 @@ const NewItemModal: React.FC<NewItemModalProps> = ({
   const draftReadyRef = useRef(true);
   const didMountRef = useRef(false);
   const disableDraftRef = useRef(false);
+  const discardDraftCleanupRef = useRef(false);
   const draftKey = useMemo(
     () => buildDraftKey(selectedCollectionId, isReallyEditing ? editingItem?.id : undefined),
     [selectedCollectionId, isReallyEditing, editingItem?.id]
@@ -679,6 +680,10 @@ const NewItemModal: React.FC<NewItemModalProps> = ({
 
   const discardDraftPayload = React.useCallback(() => {
     draftDecisionPendingRef.current = false;
+    // The persistence effect cleans up with the previous, dirty form data
+    // when this state update is applied. Skip that one cleanup so an ignored
+    // draft cannot immediately be written back to storage.
+    discardDraftCleanupRef.current = true;
     setDraftPromptOpen(false);
     setDraftPayload(null);
     setHasLocalDraft(false);
@@ -720,6 +725,10 @@ const NewItemModal: React.FC<NewItemModalProps> = ({
 
   React.useEffect(() => {
     return () => {
+      if (discardDraftCleanupRef.current) {
+        discardDraftCleanupRef.current = false;
+        return;
+      }
       if (disableDraftRef.current || draftDecisionPendingRef.current) return;
       if (!isDraftDirty) return;
       try {
