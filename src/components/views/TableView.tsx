@@ -6,27 +6,24 @@ import { resolveTotalsScope } from './totalsScope';
 import TableGroupTotals from './TableGroupTotals';
 import { orderSteamExchanges, steamTotalItems } from '@/lib/plugins/steam/exchanges';
 import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
-import { ChevronRight, Plus, Zap } from 'lucide-react';
+import { Plus, Zap } from 'lucide-react';
 import { useViewGrouping } from '@/components/views/ViewGrouping';
 import { useViewPagination } from '@/lib/hooks/useViewPagination';
 import { TableViewProps, GroupTotalConfig } from '@/lib/types';
-import GroupRenderer from '@/components/TableView/GroupRenderer';
 import ViewGrouping from '@/components/views/ViewGrouping';
 import TableItemRow from '@/components/TableView/TableItemRow';
 import TableHeader from '@/components/TableView/TableHeader';
 import { type TotalsWidgetPreferences } from '@/components/TableView/TotalsWidget';
 import { useCanEdit } from '@/lib/hooks/useCanEdit';
 import { useAuth } from '@/auth/AuthProvider';
-import { Tabs, TabsContent } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
 import { BulkSelectionToolbar } from '@/components/views/BulkSelectionToolbar';
-import { countItemsInGroup, getGroupLabel, resolveGroupVisualStyle } from '@/lib/groupingUtils';
+import { getGroupLabel } from '@/lib/groupingUtils';
 import { isCalculatedNumberProperty } from '@/lib/calculatedFields';
 import { compareValues } from '@/lib/utils/sortUtils';
 import { getSteamDisplayName } from '@/lib/plugins/steam/steamUtils';
 import { buildGroupPrefill } from '@/lib/utils/groupPrefillUtils';
-import { getGroupSelectionStorageKey, GROUPING_SELECTION_CHANGE_EVENT, readGroupFieldSelections, saveGroupFieldSelection, saveGroupingSelection } from '@/lib/groupingSelectionStorage';
 import {
   ContextMenu,
   ContextMenuContent,
@@ -143,12 +140,6 @@ const TableView: React.FC<TableViewProps> = ({
     return count === 1 || count === 2 || count === 3 ? count : 3;
   }, []);
 
-    const getGroupColumnsClassName = useCallback((count: 1 | 2 | 3) => {
-      if (count === 1) return 'grid-cols-1';
-      if (count === 2) return 'grid-cols-1 lg:grid-cols-2';
-      return 'grid-cols-1 md:grid-cols-2 2xl:grid-cols-3';
-    }, []);
-
   const handleReorderField = useCallback((fromId: string, toId: string) => {
     if (!onReorderField) return;
     const ids = orderedProperties.map((p) => p.id);
@@ -177,7 +168,7 @@ const TableView: React.FC<TableViewProps> = ({
     onSortStateChangeRef.current = onSortStateChange;
   }, [onSortStateChange]);
 
-  const { itemsMap, groupedStructure, expandedGroups, toggleGroup } = useViewGrouping(
+  const { itemsMap, groupedStructure } = useViewGrouping(
     items,
     groups,
     orderedProperties,
@@ -210,27 +201,6 @@ const TableView: React.FC<TableViewProps> = ({
     const prefill = buildGroupPrefill(groupPath, groups, orderedProperties, collections, items);
     emitGroupContext(Object.keys(prefill).length > 0 ? prefill : null, groupPath);
   }, [collections, emitGroupContext, groups, items, orderedProperties]);
-
-  const areStringMapsEqual = useCallback((left: Record<string | number, any> = {}, right: Record<string | number, any> = {}) => {
-    const leftEntries = Object.entries(left).sort(([a], [b]) => String(a).localeCompare(String(b)));
-    const rightEntries = Object.entries(right).sort(([a], [b]) => String(a).localeCompare(String(b)));
-    if (leftEntries.length !== rightEntries.length) return false;
-    for (let i = 0; i < leftEntries.length; i += 1) {
-      if (leftEntries[i][0] !== rightEntries[i][0]) return false;
-      if (leftEntries[i][1] !== rightEntries[i][1]) return false;
-    }
-    return true;
-  }, []);
-
-  const handleToggleGroup = useCallback((groupPath: string) => {
-    const wasExpanded = expandedGroups.has(groupPath);
-    toggleGroup(groupPath);
-    if (!wasExpanded) {
-      const prefill = buildGroupPrefill(groupPath, groups, orderedProperties, collections, items);
-      const ctx = Object.keys(prefill).length > 0 ? prefill : null;
-      emitGroupContext(ctx, groupPath);
-    }
-    }, [expandedGroups, toggleGroup, groups, orderedProperties, collections, emitGroupContext, items]);
 
   // Tri par colonne
   const [sortState, setSortState] = useState<{ column: string | null; direction: 'asc' | 'desc' }>(
@@ -381,7 +351,6 @@ const TableView: React.FC<TableViewProps> = ({
   const [bulkDeleteDialogOpen, setBulkDeleteDialogOpen] = useState(false);
   const [dragItemId, setDragItemId] = useState<string | null>(null);
   const [dragOverItemId, setDragOverItemId] = useState<string | null>(null);
-  const [activeSubGroupPathByRoot, setActiveSubGroupPathByRoot] = useState<Record<string, string>>({});
 
   if (!collection) {
     return (
@@ -408,11 +377,6 @@ const TableView: React.FC<TableViewProps> = ({
   const showSelectionColumn = canEdit && !hiddenFields.includes(ROW_SELECTION_FIELD_ID);
   const displayProperties = visibleProperties.filter((p: any) => !p.showContextMenu);
   const rootGroups = groupedStructure?.rootGroups || [];
-  const rootGroupProperty = useMemo(
-    () => (groups.length > 0 ? orderedProperties.find((p: any) => p.id === groups[0]) || null : null),
-    [orderedProperties, groups]
-  );
-  const [activeGroupTab, setActiveGroupTab] = useState('');
   const totalsPersistKey = useMemo(
     () => `table-view:${collection?.id || 'unknown'}`,
     [collection?.id]
@@ -448,47 +412,8 @@ const TableView: React.FC<TableViewProps> = ({
     });
   }, [groups.length]);
   const hiddenTotalFieldIds = orderedProperties.filter((property) => !isTotalFieldVisible(property.id, [...hiddenFields, ...(totalsWidgetPreferences.hiddenFieldIds || [])], totalsFieldVisibility)).map((property) => property.id);
-  const [activeGroupSelectByDepth, setActiveGroupSelectByDepth] = useState<Record<number, string>>({});
   const lastSavedTotalsPreferencesRef = useRef<string>(JSON.stringify(incomingTotalsPreferences));
   const lastHydratedTotalsContextRef = useRef<string>('');
-  const rootTabsStorageKey = useMemo(
-    () => `erp:table:root-tabs:${collection?.id || 'unknown'}:${groups.join('|')}`,
-    [collection?.id, groups]
-  );
-  const rootSelectStorageKey = useMemo(
-    () => `erp:table:root-select:${collection?.id || 'unknown'}:${groups.join('|')}`,
-    [collection?.id, groups]
-  );
-  const groupFieldSelectionStorageKey = useMemo(() => getGroupSelectionStorageKey(collection?.id || 'unknown'), [collection?.id]);
-
-  useEffect(() => {
-    if (groupDisplayMode !== 'tabs' || rootGroups.length === 0) {
-      setActiveGroupTab('');
-      return;
-    }
-    if (!activeGroupTab || !rootGroups.includes(activeGroupTab)) {
-      let storedTab = '';
-      if (typeof window !== 'undefined') {
-        try {
-          storedTab = databaseStorage.getItem(rootTabsStorageKey) || '';
-        } catch {
-          storedTab = '';
-        }
-      }
-      const nextTab = storedTab && rootGroups.includes(storedTab) ? storedTab : rootGroups[0];
-      setActiveGroupTab((prev) => (prev === nextTab ? prev : nextTab));
-    }
-  }, [groupDisplayMode, rootGroups, activeGroupTab, rootTabsStorageKey]);
-
-  useEffect(() => {
-    if (groupDisplayMode !== 'tabs' || !activeGroupTab) return;
-    if (typeof window === 'undefined') return;
-    try {
-      saveGroupingSelection(rootTabsStorageKey, activeGroupTab);
-    } catch {
-      // ignore storage errors
-    }
-  }, [groupDisplayMode, activeGroupTab, rootTabsStorageKey]);
 
   useEffect(() => {
     const hydrateContextKey = `${user?.id || 'anonymous'}:${totalsPersistKey}`;
@@ -507,105 +432,6 @@ const TableView: React.FC<TableViewProps> = ({
       // Keep total controls usable if local persistence is unavailable.
     }
   }, [totalsStorageKey, totalsWidgetPreferences]);
-
-  useEffect(() => {
-    const rootGroupMode: 'accordion' | 'columns' | 'tabs' | 'select' =
-      (groups[0] && (groupDisplayModes as any)?.[groups[0]]) || groupDisplayMode || 'accordion';
-    if (rootGroupMode !== 'select') {
-      setActiveGroupSelectByDepth((prev) => Object.keys(prev).length === 0 ? prev : {});
-      return;
-    }
-    if (typeof window === 'undefined') return;
-    try {
-      const sharedSelections = readGroupFieldSelections(collection?.id || 'unknown');
-      const raw = databaseStorage.getItem(rootSelectStorageKey);
-      const next: Record<number, string> = {};
-      groups.forEach((fieldId, depth) => {
-        const value = sharedSelections[fieldId];
-        if (typeof value === 'string' && value) next[depth] = value;
-      });
-      if (Object.keys(next).length === 0 && raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') Object.entries(parsed).forEach(([k, v]) => {
-          const depth = Number(k);
-          if (Number.isInteger(depth) && typeof v === 'string' && v) next[depth] = v;
-        });
-      }
-      setActiveGroupSelectByDepth((prev) => (areStringMapsEqual(prev, next) ? prev : next));
-    } catch {
-      // ignore storage errors
-    }
-  }, [groupDisplayMode, groupDisplayModes, groups, rootSelectStorageKey, areStringMapsEqual]);
-
-  useEffect(() => {
-    const rootGroupMode: 'accordion' | 'columns' | 'tabs' | 'select' =
-      (groups[0] && (groupDisplayModes as any)?.[groups[0]]) || groupDisplayMode || 'accordion';
-    if (rootGroupMode !== 'select') return;
-    if (typeof window === 'undefined') return;
-    try {
-      saveGroupingSelection(rootSelectStorageKey, JSON.stringify(activeGroupSelectByDepth || {}));
-      Object.entries(activeGroupSelectByDepth).forEach(([depth, path]) => {
-        const fieldId = groups[Number(depth)];
-        if (fieldId && typeof path === 'string') saveGroupFieldSelection(collection?.id || 'unknown', fieldId, path);
-      });
-    } catch {
-      // ignore storage errors
-    }
-  }, [groupDisplayMode, groupDisplayModes, groups, activeGroupSelectByDepth, rootSelectStorageKey]);
-
-  useEffect(() => {
-    const syncGroupingSelection = (event: Event) => {
-      const { key, value } = (event as CustomEvent<{ key?: string; value?: string }>).detail || {};
-      if (key === rootTabsStorageKey && typeof value === 'string') {
-        setActiveGroupTab((previous) => previous === value ? previous : value);
-      }
-      if (key === rootSelectStorageKey && typeof value === 'string') {
-        try {
-          const next = JSON.parse(value);
-          if (next && typeof next === 'object') setActiveGroupSelectByDepth(prev => areStringMapsEqual(prev, next) ? prev : next);
-        } catch {
-          // Ignore invalid external state.
-        }
-      }
-      if (key === groupFieldSelectionStorageKey && typeof value === 'string') {
-        try {
-          const shared = JSON.parse(value);
-          const next = Object.fromEntries(groups.flatMap((fieldId, depth) => typeof shared?.[fieldId] === 'string' ? [[depth, shared[fieldId]]] : []));
-          setActiveGroupSelectByDepth(prev => areStringMapsEqual(prev, next) ? prev : next);
-        } catch {
-          // Ignore invalid external state.
-        }
-      }
-    };
-    window.addEventListener(GROUPING_SELECTION_CHANGE_EVENT, syncGroupingSelection);
-    return () => window.removeEventListener(GROUPING_SELECTION_CHANGE_EVENT, syncGroupingSelection);
-  }, [groupFieldSelectionStorageKey, groups, rootSelectStorageKey, rootTabsStorageKey, areStringMapsEqual]);
-
-  // Mise à jour du groupContext selon le mode d'affichage actif (racine tabs/select uniquement)
-  // Utilise la ref pour éviter d'inclure onGroupContextChange dans les deps (boucle infinie)
-  useEffect(() => {
-    if (!onGroupContextChangeRef.current || groups.length === 0) return;
-    const rootGroupMode = (groups[0] && (groupDisplayModes as any)?.[groups[0]]) || groupDisplayMode || 'accordion';
-    if (rootGroupMode === 'tabs' && activeGroupTab) {
-      const prefill = buildGroupPrefill(activeGroupTab, groups, orderedProperties, collections, items);
-      const ctx = Object.keys(prefill).length > 0 ? prefill : null;
-      emitGroupContext(ctx, activeGroupTab);
-    } else if (rootGroupMode === 'select') {
-      // Chaque valeur de activeGroupSelectByDepth est déjà un chemin COMPLET
-      // (ex: depth 0 = "2026", depth 1 = "2026/Mars"). On prend le niveau le
-      // plus profond car il contient toute la hiérarchie — les joindre avec '/'
-      // dupliquerait les segments parents ("2026" + "2026/Mars" → "2026/2026/Mars").
-      const depthKeys = Object.keys(activeGroupSelectByDepth).map(Number).sort((a, b) => a - b);
-      const deepestPath = depthKeys.length > 0
-        ? (activeGroupSelectByDepth[depthKeys[depthKeys.length - 1]] || '')
-        : '';
-      if (deepestPath) {
-        const prefill = buildGroupPrefill(deepestPath, groups, orderedProperties, collections, items);
-        const ctx = Object.keys(prefill).length > 0 ? prefill : null;
-        emitGroupContext(ctx, deepestPath);
-      }
-    }
-  }, [activeGroupTab, activeGroupSelectByDepth, groups, groupDisplayMode, groupDisplayModes, orderedProperties, collections, emitGroupContext, items]);
 
   // Fonction pour calculer le total d'un champ selon le type de total
   const calculateTotal = useCallback((fieldId: string, itemsToSum: any[], totalType: string) => {
@@ -1143,17 +969,7 @@ const TableView: React.FC<TableViewProps> = ({
 
         const groupedSections = buildGroupedSections();
 
-        const rootGroupMode = (groups[0] && (groupDisplayModes as any)?.[groups[0]]) || groupDisplayMode || 'accordion';
-        let contextPath: string | undefined;
-        if (rootGroupMode === 'select') {
-          const depthKeys = Object.keys(activeGroupSelectByDepth).map(Number).sort((a, b) => b - a);
-          contextPath = depthKeys.length > 0 ? activeGroupSelectByDepth[depthKeys[0]] : undefined;
-        } else if (rootGroupMode === 'tabs' && activeGroupTab) {
-          const subPath = activeSubGroupPathByRoot[activeGroupTab];
-          contextPath = subPath || activeGroupTab;
-        } else {
-          contextPath = rootGroups[0] || undefined;
-        }
+        const contextPath = rootGroups[0] || undefined;
 
         return (
           <TotalsSurface position="top" defaultHiddenFields={hiddenFields} fieldVisibility={totalsFieldVisibility} onFieldVisibilityChange={onSetTotalsFieldVisibility}
@@ -1214,86 +1030,6 @@ const TableView: React.FC<TableViewProps> = ({
 
         {showSelectionColumn && <BulkSelectionToolbar count={selectedCount} properties={bulkEditableProperties} fieldId={bulkFieldId} value={bulkValue} collection={collection} collections={collections} onFieldChange={handleBulkFieldChange} onValueChange={setBulkValue} onApply={handleBulkApply} onClear={() => setSelectedItemIds(new Set())} onDelete={handleBulkDelete} onConfirmDelete={confirmBulkDelete} deleteDialogOpen={bulkDeleteDialogOpen} onDeleteDialogOpenChange={setBulkDeleteDialogOpen} onBulkImportItad={onBulkImportItad ? () => onBulkImportItad(Array.from(selectedItemIds)) : undefined} />}
         {(() => {
-          const renderRootGroupRows = (
-            rootGroup: string,
-            hideCurrentHeader = false,
-            topTotalRenderMode: 'normal' | 'only' | 'skip' = 'normal',
-            depthOverride = 0
-          ) => (
-            <GroupRenderer
-              key={rootGroup}
-              groupPath={rootGroup}
-              depth={depthOverride}
-              groups={groups}
-              groupProperties={orderedProperties}
-              groupDisplayModes={groupDisplayModes}
-              defaultGroupDisplayMode={groupDisplayMode}
-              groupDisplayColumnCounts={groupDisplayColumnCounts}
-              groupTabStyleFieldIds={groupTabStyleFieldIds}
-              defaultGroupDisplayColumnCount={normalizeGroupColumnCount(groupDisplayColumnCount)}
-              groupTotalsByGroupId={effectiveGroupTotals}
-              groupedStructure={groupedStructure!}
-              collection={collection}
-              collections={collections}
-              expandedGroups={expandedGroups}
-              toggleGroup={handleToggleGroup}
-              itemsMap={itemsMap}
-              visibleProperties={visibleProperties}
-              favoriteItemIds={favoriteItemIds}
-              onEdit={onEdit}
-              onDelete={onDelete}
-              onToggleFavoriteItem={onToggleFavoriteItem}
-              onViewDetail={onViewDetail}
-              onRelationChange={onRelationChange}
-              onNavigateToCollection={onNavigateToCollection}
-              onEditProperty={onEditProperty}
-              onToggleField={onToggleField}
-              onDeleteProperty={onDeleteProperty}
-              onDuplicateProperty={onDuplicateProperty}
-              onToggleTotalField={onSetTotalField}
-              onReorderField={onReorderField ? handleReorderField : undefined}
-              canEdit={canEdit}
-              canEditField={canEditFieldFn}
-              sortItems={sortItems}
-              enableSelection={showSelectionColumn}
-              selectedItemIds={selectedItemIds}
-              onSelectionChange={handleSelectionChange}
-              draggableRows={canEdit}
-              dragItemId={dragItemId}
-              dragOverItemId={dragOverItemId}
-              onRowDragStart={canReorderRows ? handleRowDragStart : undefined}
-              onRowDragEnter={handleRowDragEnter}
-              onRowDrop={handleRowDrop}
-              onRowDragEnd={handleRowDragEnd}
-              totalFields={totalFields}
-              hiddenTotalFieldIds={hiddenTotalFieldIds}
-              calculateTotal={calculateTotal}
-              formatTotal={formatTotal}
-              hideCurrentHeader={hideCurrentHeader}
-              depthOffset={hideCurrentHeader ? -1 : 0}
-              topTotalRenderMode={topTotalRenderMode}
-              groupRowLimit={groups.length > 0 ? rowsPerPage : undefined}
-              groupRowOffset={groups.length > 0 ? (effectivePage - 1) * rowsPerPage : 0}
-              onCreateItemInGroup={(groupPath) => {
-                const prefill = buildGroupPrefill(groupPath, groups, orderedProperties, collections, items);
-                onShowNewItemModal?.(prefill);
-              }}
-              onActiveSubGroupTabChange={(path, tabDepth) => {
-                if (tabDepth === 1) {
-                  setActiveSubGroupPathByRoot((prev) => {
-                    if (prev[rootGroup] === path) return prev;
-                    return { ...prev, [rootGroup]: path };
-                  });
-                }
-                if (path) {
-                  const prefill = buildGroupPrefill(path, groups, orderedProperties, collections, items);
-                  const ctx = Object.keys(prefill).length > 0 ? prefill : null;
-                  emitGroupContext(ctx, path);
-                }
-              }}
-            />
-          );
-
           const renderFlatRows = (sourceItems: any[]) => sourceItems.map((item: any) => (
             <TableItemRow
               key={item.id}
@@ -1376,49 +1112,6 @@ const TableView: React.FC<TableViewProps> = ({
             </div>
             );
           };
-
-          const renderBodyOnlyShell = (body: React.ReactNode) => (
-            <div className="overflow-auto max-h-[calc(100vh-280px)]">
-              <table className="w-full">
-                <tbody className="divide-y divide-white/5">{body}</tbody>
-              </table>
-            </div>
-          );
-
-          const displayRootGroups = rootGroups;
-
-          const rootGroupCards = displayRootGroups.map((rootGroup: string) => {
-            const rootValue = rootGroup.split('/').pop() || rootGroup;
-            const label = rootGroupProperty
-              ? getGroupLabel(rootGroupProperty, rootValue === '(vide)' ? undefined : rootValue, collections)
-              : rootValue;
-            const itemCount = groupedStructure
-              ? countItemsInGroup(rootGroup, groupedStructure.structure)
-              : 0;
-            const visualStyle = rootGroupProperty
-              ? resolveGroupVisualStyle(
-                  rootGroupProperty,
-                  rootValue === '(vide)' ? undefined : rootValue,
-                  collections,
-                  groups[0] ? groupTabStyleFieldIds[groups[0]] : undefined
-                )
-              : null;
-
-            return {
-              id: rootGroup,
-              label,
-              itemCount,
-              color: visualStyle?.color,
-              icon: visualStyle?.icon,
-            };
-          });
-
-          const rootGroupMode: 'accordion' | 'columns' | 'tabs' | 'select' =
-            (groups[0] && (groupDisplayModes as any)?.[groups[0]]) || groupDisplayMode || 'accordion';
-          const rootGroupColumnCount = normalizeGroupColumnCount(
-            (groups[0] && (groupDisplayColumnCounts as any)?.[groups[0]]) || groupDisplayColumnCount
-          );
-          const rootGroupColumnsClassName = getGroupColumnsClassName(rootGroupColumnCount);
 
           if (!groupedStructure) {
             return renderTableShell(

@@ -285,6 +285,8 @@ export function SimpleEditor({
   const [headings, setHeadings] = useState<Array<{ pos: number; level: number; text: string }>>([])
   const toolbarRef = useRef<HTMLDivElement>(null)
   const lastValueRef = useRef<string | null>(null)
+  const valueRef = useRef(value)
+  valueRef.current = value
   const initialContent = useMemo(() => parseIncomingValue(value), [])
 
   const editor = useEditor({
@@ -330,6 +332,8 @@ export function SimpleEditor({
     content: initialContent,
     editable: !readOnly,
     onUpdate: ({ editor }: { editor: TiptapEditor }) => {
+      // Mount-time normalisation of an empty field is not an edit (it would create a phantom draft).
+      if (editor.isEmpty && !valueRef.current) return
       const serialized = JSON.stringify(editor.getJSON())
       lastValueRef.current = serialized
       if (!readOnly) onChange(serialized)
