@@ -191,7 +191,10 @@ const ViewGrouping: React.FC<ViewGroupingProps> = ({
         if (!children.length) break;
         const mode = groupDisplayModes[groups[depth]] || 'accordion';
         if (mode !== 'select') {
-          if (mode === 'tabs') return activeTabs[path] && children.includes(activeTabs[path]) ? activeTabs[path] : children[0];
+          // Same resolution as the rendered tabs (stored choice included), so the reported path matches what is shown.
+          if (mode === 'tabs') return activeTabs[path] && children.includes(activeTabs[path])
+            ? activeTabs[path]
+            : getStoredGroupChoice(`erp:table:sub-tabs:${collectionId || 'unknown'}:${path}:${groups[depth] || 'none'}`, children) || children[0];
           break;
         }
         path = activeSelects[depth] && children.includes(activeSelects[depth]) ? activeSelects[depth] : children[0];
@@ -200,7 +203,7 @@ const ViewGrouping: React.FC<ViewGroupingProps> = ({
     }
     const selectedPaths = Object.values(activeTabs).filter((path) => typeof path === 'string');
     return selectedPaths.sort((left, right) => right.length - left.length)[0] || roots[0];
-  }, [activeSelects, activeTabs, groupedStructure, groups.length, rootMode]);
+  }, [activeSelects, activeTabs, collectionId, groupDisplayModes, groupedStructure, groups, rootMode]);
   React.useEffect(() => {
     if (hasHydratedSelections) onActiveGroupPathChange?.(activeGroupPath);
   }, [activeGroupPath, hasHydratedSelections, onActiveGroupPathChange]);

@@ -196,7 +196,10 @@ const TableView: React.FC<TableViewProps> = ({
     onGroupContextChangeRef.current(ctx, groupPath);
   }, [collection?.id, groups, paginationStorageKey]);
 
+  // Selection reported by ViewGrouping: the single source for Totaux and the group context.
+  const [activeGroupPath, setActiveGroupPath] = useState<string | undefined>();
   const handleActiveGroupPathChange = useCallback((groupPath?: string) => {
+    setActiveGroupPath(groupPath);
     if (!groupPath) return;
     const prefill = buildGroupPrefill(groupPath, groups, orderedProperties, collections, items);
     emitGroupContext(Object.keys(prefill).length > 0 ? prefill : null, groupPath);
@@ -969,7 +972,7 @@ const TableView: React.FC<TableViewProps> = ({
 
         const groupedSections = buildGroupedSections();
 
-        const contextPath = rootGroups[0] || undefined;
+        const contextPath = activeGroupPath || rootGroups[0] || undefined;
 
         return (
           <TotalsSurface position="top" defaultHiddenFields={hiddenFields} fieldVisibility={totalsFieldVisibility} onFieldVisibilityChange={onSetTotalsFieldVisibility}
