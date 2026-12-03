@@ -49,6 +49,7 @@ import {
   calculateSegmentsClient, formatSegmentDisplay,
   isEmptyValue,
   areValuesEqual,
+  mergeDraftWithCurrentContext,
   formatValueForDisplay,
   type FieldGroup,
   type FieldGroupsLayout,
@@ -518,8 +519,10 @@ const NewItemModal: React.FC<NewItemModalProps> = ({
     }
 
     if (!prefill || !prefill.id) {
-      // groupContext peut être null si React a batché les updates — fallback sur prefill
-      const effectiveGroupCtx = groupContext ?? (prefill && !prefill.id ? prefill : null);
+      // Le préremplissage fourni à l'ouverture est un instantané du groupe
+      // sélectionné. Il doit gagner sur un changement de groupe qui arrive
+      // pendant le montage de la modale.
+      const effectiveGroupCtx = (prefill && !prefill.id ? prefill : null) ?? groupContext;
       let currentData = { ...data };
       let currentAutoFilled = { ...autoFilled };
       // Marquer les champs du prefill comme "NOT auto-filled" pour qu'ils ne soient pas écrasés
@@ -660,19 +663,7 @@ const NewItemModal: React.FC<NewItemModalProps> = ({
     const draftFormData = draftPayload.formData && typeof draftPayload.formData === 'object'
       ? draftPayload.formData
       : {};
-    const mergedDraft = { ...liveBase };
-    const keys = new Set([
-      ...Object.keys(liveBase),
-      ...Object.keys(draftBase),
-      ...Object.keys(draftFormData),
-    ]);
-
-    keys.forEach((key) => {
-      const draftChanged = !areValuesEqual(draftFormData[key], draftBase[key]);
-      if (draftChanged) {
-        mergedDraft[key] = draftFormData[key];
-      }
-    });
+    const mergedDraft = mergeDraftWithCurrentContext(liveBase, draftFormData, draftBase, groupContext);
 
     draftDecisionPendingRef.current = false;
     draftAppliedRef.current = true;
@@ -684,7 +675,7 @@ const NewItemModal: React.FC<NewItemModalProps> = ({
     setHasLocalDraft(true);
     setDraftPayload(null);
     setDraftPromptOpen(false);
-  }, [draftPayload, initialForm]);
+  }, [draftPayload, groupContext, initialForm]);
 
   const discardDraftPayload = React.useCallback(() => {
     draftDecisionPendingRef.current = false;

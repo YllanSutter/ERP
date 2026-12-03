@@ -32,10 +32,11 @@ interface EditCollectionModalProps {
   onUpdateView?: (viewId: string, updates: Record<string, unknown>) => void;
   onUpdateCollectionVisibleFields?: (collectionId: string, visibleFieldIds: string[]) => void;
   onAddField?: (collectionId: string) => void;
+  onEditField?: (collectionId: string, property: any) => void;
   renderPluginSettings?: (collection: any, onChange: (changes: any) => void) => React.ReactNode;
 }
 
-const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSave, onDelete, collection, collections = [], views = [], activeViewId, initialTab = 'general', initialViewId, initialViewSettingsSection = 'display', onUpdateView, onUpdateCollectionVisibleFields, onAddField, renderPluginSettings }) => {
+const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSave, onDelete, collection, collections = [], views = [], activeViewId, initialTab = 'general', initialViewId, initialViewSettingsSection = 'display', onUpdateView, onUpdateCollectionVisibleFields, onAddField, onEditField, renderPluginSettings }) => {
   const [pluginChanges, setPluginChanges] = useState<Record<string, any>>({});
   const [name, setName] = useState(collection.name);
   const [icon, setIcon] = useState(collection.icon || 'Database');
@@ -119,6 +120,11 @@ const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSa
   const addField = () => {
     handleSave();
     onAddField?.(collection.id);
+  };
+
+  const editField = (property: any) => {
+    handleSave();
+    onEditField?.(collection.id, property);
   };
 
   return (
@@ -421,13 +427,18 @@ const EditCollectionModal: React.FC<EditCollectionModalProps> = ({ onClose, onSa
           <FormField label="Champs visibles par défaut" hint="Ces champs seront visibles lors de la création d'une nouvelle vue. Vous pouvez tout décocher pour n'en afficher aucun par défaut.">
             <div className="space-y-2 rounded-lg border border-border p-3">
               {(collection.properties || []).map((prop: any) => (
-                <FormCheckbox key={prop.id}
-                  label={prop.name}
-                  checked={defaultVisibleFieldIds.includes(prop.id)}
-                  onChange={checked => {
-                    const next = checked ? Array.from(new Set([...defaultVisibleFieldIds, prop.id])) : defaultVisibleFieldIds.filter(id => id !== prop.id);
-                    setDefaultVisibleFieldIds(next);
-                  }} />
+                <div key={prop.id} className="flex items-center gap-2">
+                  <FormCheckbox className="min-w-0 flex-1"
+                    label={prop.name}
+                    checked={defaultVisibleFieldIds.includes(prop.id)}
+                    onChange={checked => {
+                      const next = checked ? Array.from(new Set([...defaultVisibleFieldIds, prop.id])) : defaultVisibleFieldIds.filter(id => id !== prop.id);
+                      setDefaultVisibleFieldIds(next);
+                    }} />
+                  {onEditField && <IconButton label={`Modifier ${prop.name}`} onClick={() => editField(prop)}>
+                    <Icons.Pencil size={14} />
+                  </IconButton>}
+                </div>
               ))}
               {(collection.properties || []).length === 0 && <div className="text-xs text-muted-foreground">Aucun champ.</div>}
             </div>

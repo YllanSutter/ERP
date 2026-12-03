@@ -193,11 +193,21 @@ const TableView: React.FC<TableViewProps> = ({
 
   const emitGroupContext = useCallback((ctx: Record<string, any> | null, groupPath?: string) => {
     if (!onGroupContextChangeRef.current) return;
-    const serialized = JSON.stringify([ctx || null, groupPath]);
+    // A broader grouping level (for example, only the year) often cannot
+    // resolve a unique linked relation.  It must not erase the relation that
+    // was just resolved from the more specific group selected by the user.
+    if (!ctx || Object.keys(ctx).length === 0) return;
+    const serialized = JSON.stringify([collection?.id, paginationStorageKey, groups, ctx || null, groupPath]);
     if (serialized === lastEmittedGroupContextRef.current) return;
     lastEmittedGroupContextRef.current = serialized;
     onGroupContextChangeRef.current(ctx, groupPath);
-  }, []);
+  }, [collection?.id, groups, paginationStorageKey]);
+
+  const handleActiveGroupPathChange = useCallback((groupPath?: string) => {
+    if (!groupPath) return;
+    const prefill = buildGroupPrefill(groupPath, groups, orderedProperties, collections, items);
+    emitGroupContext(Object.keys(prefill).length > 0 ? prefill : null, groupPath);
+  }, [collections, emitGroupContext, groups, items, orderedProperties]);
 
   const areStringMapsEqual = useCallback((left: Record<string | number, any> = {}, right: Record<string | number, any> = {}) => {
     const leftEntries = Object.entries(left).sort(([a], [b]) => String(a).localeCompare(String(b)));
@@ -214,13 +224,11 @@ const TableView: React.FC<TableViewProps> = ({
     const wasExpanded = expandedGroups.has(groupPath);
     toggleGroup(groupPath);
     if (!wasExpanded) {
-      const prefill = buildGroupPrefill(groupPath, groups, collection.properties || []);
+      const prefill = buildGroupPrefill(groupPath, groups, orderedProperties, collections, items);
       const ctx = Object.keys(prefill).length > 0 ? prefill : null;
-        emitGroupContext(ctx, groupPath);
-    } else {
-      emitGroupContext(null, '');
+      emitGroupContext(ctx, groupPath);
     }
-    }, [expandedGroups, toggleGroup, groups, collection.properties, emitGroupContext]);
+    }, [expandedGroups, toggleGroup, groups, orderedProperties, collections, emitGroupContext, items]);
 
   // Tri par colonne
   const [sortState, setSortState] = useState<{ column: string | null; direction: 'asc' | 'desc' }>(
@@ -577,9 +585,9 @@ const TableView: React.FC<TableViewProps> = ({
     if (!onGroupContextChangeRef.current || groups.length === 0) return;
     const rootGroupMode = (groups[0] && (groupDisplayModes as any)?.[groups[0]]) || groupDisplayMode || 'accordion';
     if (rootGroupMode === 'tabs' && activeGroupTab) {
-      const prefill = buildGroupPrefill(activeGroupTab, groups, collection.properties || []);
+      const prefill = buildGroupPrefill(activeGroupTab, groups, orderedProperties, collections, items);
       const ctx = Object.keys(prefill).length > 0 ? prefill : null;
-      onGroupContextChangeRef.current(ctx, activeGroupTab);
+      emitGroupContext(ctx, activeGroupTab);
     } else if (rootGroupMode === 'select') {
       // Chaque valeur de activeGroupSelectByDepth est déjà un chemin COMPLET
       // (ex: depth 0 = "2026", depth 1 = "2026/Mars"). On prend le niveau le
@@ -590,12 +598,12 @@ const TableView: React.FC<TableViewProps> = ({
         ? (activeGroupSelectByDepth[depthKeys[depthKeys.length - 1]] || '')
         : '';
       if (deepestPath) {
-        const prefill = buildGroupPrefill(deepestPath, groups, collection.properties || []);
+        const prefill = buildGroupPrefill(deepestPath, groups, orderedProperties, collections, items);
         const ctx = Object.keys(prefill).length > 0 ? prefill : null;
         emitGroupContext(ctx, deepestPath);
       }
     }
-  }, [activeGroupTab, activeGroupSelectByDepth, groups, groupDisplayMode, groupDisplayModes, collection.properties, emitGroupContext]);
+  }, [activeGroupTab, activeGroupSelectByDepth, groups, groupDisplayMode, groupDisplayModes, orderedProperties, collections, emitGroupContext, items]);
 
   // Fonction pour calculer le total d'un champ selon le type de total
   const calculateTotal = useCallback((fieldId: string, itemsToSum: any[], totalType: string) => {
@@ -1265,7 +1273,7 @@ const TableView: React.FC<TableViewProps> = ({
               groupRowLimit={groups.length > 0 ? rowsPerPage : undefined}
               groupRowOffset={groups.length > 0 ? (effectivePage - 1) * rowsPerPage : 0}
               onCreateItemInGroup={(groupPath) => {
-                const prefill = buildGroupPrefill(groupPath, groups, collection.properties || []);
+                const prefill = buildGroupPrefill(groupPath, groups, orderedProperties, collections, items);
                 onShowNewItemModal?.(prefill);
               }}
               onActiveSubGroupTabChange={(path, tabDepth) => {
@@ -1276,7 +1284,7 @@ const TableView: React.FC<TableViewProps> = ({
                   });
                 }
                 if (path) {
-                  const prefill = buildGroupPrefill(path, groups, collection.properties || []);
+                  const prefill = buildGroupPrefill(path, groups, orderedProperties, collections, items);
                   const ctx = Object.keys(prefill).length > 0 ? prefill : null;
                   emitGroupContext(ctx, path);
                 }
@@ -1431,6 +1439,7 @@ const TableView: React.FC<TableViewProps> = ({
               groupDisplayColumnCounts={groupDisplayColumnCounts}
               groupTabStyleFieldIds={groupTabStyleFieldIds}
               collectionId={collection.id}
+              onActiveGroupPathChange={handleActiveGroupPathChange}
               renderGroupTotals={(groupItems, groupId, position) => position === 'top' ? null : (
                 <TableGroupTotals config={effectiveGroupTotals[groupId]} position={position} persistKey={`erp:group-totals:${collection.id}:${groupId}`}
                   displayProperties={orderedProperties.filter((prop) => canViewFieldFn(prop.id) && !hiddenTotalFieldIds.includes(prop.id))}

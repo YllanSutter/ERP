@@ -201,7 +201,9 @@ const ViewGrouping: React.FC<ViewGroupingProps> = ({
     const selectedPaths = Object.values(activeTabs).filter((path) => typeof path === 'string');
     return selectedPaths.sort((left, right) => right.length - left.length)[0] || roots[0];
   }, [activeSelects, activeTabs, groupedStructure, groups.length, rootMode]);
-  React.useEffect(() => { onActiveGroupPathChange?.(activeGroupPath); }, [activeGroupPath, onActiveGroupPathChange]);
+  React.useEffect(() => {
+    if (hasHydratedSelections) onActiveGroupPathChange?.(activeGroupPath);
+  }, [activeGroupPath, hasHydratedSelections, onActiveGroupPathChange]);
   const getMode = useCallback((path: string) => {
     const depth = path.split('/').length - 1;
     return groupDisplayModes[groups[depth]] || (depth === 0 ? rootMode : 'accordion');

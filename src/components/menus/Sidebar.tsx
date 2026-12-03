@@ -67,8 +67,8 @@ const SectionHeader: React.FC<{
 }> = ({ label, action, collapsed }) => (
   <div
     className={cn(
-      'flex items-center justify-between border-b border-black/5 dark:border-white/5',
-      collapsed ? 'px-1 pb-2' : 'pr-1 pb-2'
+      'flex items-center border-b border-black/5 dark:border-white/5',
+      collapsed ? 'justify-center px-1 pb-2' : 'justify-between pr-1 pb-2'
     )}
   >
     {!collapsed && <SidebarGroupLabel className="pl-2">{label}</SidebarGroupLabel>}

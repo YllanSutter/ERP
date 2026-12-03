@@ -77,12 +77,12 @@ const CardsView: React.FC<CardsViewProps> = ({
   const [dragItemId, setDragItemId] = useState<string | null>(null);
   const [activeGroupPath, setActiveGroupPath] = useState<string | undefined>();
   useEffect(() => {
-    const prefill = activeGroupPath ? buildGroupPrefill(activeGroupPath, groups, orderedProperties) : null;
+    const prefill = activeGroupPath ? buildGroupPrefill(activeGroupPath, groups, orderedProperties, collections, items) : null;
     const serialized = JSON.stringify([prefill, activeGroupPath]);
     if (lastGroupContext.current === serialized) return;
     lastGroupContext.current = serialized;
     groupCallbackRef.current?.(prefill, activeGroupPath || undefined);
-  }, [activeGroupPath, groups, orderedProperties]);
+  }, [activeGroupPath, groups, orderedProperties, items, collections]);
   const steamProperty = useMemo(
     () => orderedProperties.find((property) => property.type === 'steam'),
     [orderedProperties],

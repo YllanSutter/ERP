@@ -422,6 +422,18 @@ const App = () => {
     console.log('[QuickCreate] saveItem returned');
   };
 
+  const handleShowNewItemModal = (prefill?: Record<string, any>) => {
+    // Capture the selected group at click time.  The grouping controls can emit
+    // a new selection while React is opening the dialog; using a snapshot keeps
+    // the default relation tied to the group from which the item was created.
+    const context = prefill === undefined
+      ? groupContext
+      : Object.keys(prefill).length > 0 ? prefill : null;
+    setEditingItem(context ? { ...context } : null);
+    setGroupContext(context);
+    setShowNewItemModal(true);
+  };
+
   const userRoleIds = (userRoles || []).map((r: any) => r.id);
   const canSeeView = (view: any) => {
     const allowed = view?.visibleToRoles;
@@ -957,7 +969,7 @@ const App = () => {
                 onSetActiveView={setActiveView}
                 onDeleteView={viewHooks.deleteView}
                 onShowNewViewModal={() => setShowNewViewModal(true)}
-                onShowNewItemModal={(prefill) => { console.log('[GroupContext] + clicked, groupContext:', groupContext, 'prefill:', prefill); if (prefill && Object.keys(prefill).length > 0) { setEditingItem(prefill); setGroupContext(prefill); } setShowNewItemModal(true); }}
+                onShowNewItemModal={handleShowNewItemModal}
                 onQuickCreateItem={handleQuickCreateItem}
                 onOpenCollectionSettings={(collectionId, viewId, section) => {
                   setEditingCollection(collections.find((entry) => entry.id === collectionId) || currentCollection);
@@ -1106,8 +1118,8 @@ const App = () => {
                       setEditingItem(item || null);
                       setShowNewItemModal(true);
                     }}
-                    onShowNewItemModal={(prefill?: Record<string, any>) => { if (prefill && Object.keys(prefill).length > 0) { setEditingItem(prefill); setGroupContext(prefill); } setShowNewItemModal(true); }}
-                    onGroupContextChange={(prefill: Record<string, any> | null, groupPath?: string) => { setSteamGroupPath(groupPath || ''); console.log('[GroupContext] set from TableView:', prefill); setGroupContext(prefill); }}
+                    onShowNewItemModal={handleShowNewItemModal}
+                    onGroupContextChange={(prefill: Record<string, any> | null, groupPath?: string) => { setSteamGroupPath(groupPath || ''); setGroupContext(prefill); }}
                     onQuickCreateItem={handleQuickCreateItem}
                     initialSortState={activeViewConfig?.tableSortState || { column: null, direction: 'asc' }}
                     onSortStateChange={(state: { column: string | null; direction: 'asc' | 'desc' }) => {
@@ -1248,6 +1260,14 @@ const App = () => {
             setEditCollectionInitialViewId(null);
             setActiveCollection(collectionId);
             setEditingProperty(null);
+            setShowPropertyModal(true);
+          }}
+          onEditField={(collectionId, property) => {
+            setReopenCollectionSettingsId(collectionId);
+            setEditCollectionInitialTab('fields');
+            setEditCollectionInitialViewId(null);
+            setActiveCollection(collectionId);
+            setEditingProperty(property);
             setShowPropertyModal(true);
           }}
           onDelete={(collectionId) => {

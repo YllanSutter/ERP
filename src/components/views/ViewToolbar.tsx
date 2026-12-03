@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   Plus,
+  Zap,
   Filter,
   Layers,
   Table,
@@ -63,6 +64,7 @@ const ViewToolbar: React.FC<ViewToolbarProps> = ({
   onDeleteView,
   onShowNewViewModal,
   onShowNewItemModal,
+  onQuickCreateItem,
   onClearRelationFilter,
   onToggleFavoriteView,
   onManageViewVisibility,
@@ -307,6 +309,17 @@ const ViewToolbar: React.FC<ViewToolbarProps> = ({
             >
               <Plus size={14} />
               <span>Nouvel objet</span>
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => canEdit && onQuickCreateItem()}
+              disabled={!canEdit}
+              className="h-9 shrink-0 gap-1.5 px-3 text-xs font-medium"
+              aria-label="Création rapide"
+            >
+              <Zap size={14} />
+              <span>Création rapide</span>
             </Button>
             </div>
         

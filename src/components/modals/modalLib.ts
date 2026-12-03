@@ -185,6 +185,36 @@ export const areValuesEqual = (a: any, b: any): boolean => {
   try { return JSON.stringify(a) === JSON.stringify(b); } catch { return false; }
 };
 
+export const mergeDraftWithCurrentContext = (
+  liveData: Record<string, unknown>,
+  draftData: Record<string, unknown>,
+  draftBase: Record<string, unknown>,
+  currentContext: Record<string, unknown> | null | undefined
+): Record<string, unknown> => {
+  const context = currentContext ?? {};
+  const currentContextFields = new Set(
+    Object.keys(context).filter((fieldId) =>
+      areValuesEqual(liveData[fieldId], context[fieldId]) &&
+      !areValuesEqual(draftBase[fieldId], context[fieldId])
+    )
+  );
+  const merged = { ...liveData };
+  const keys = new Set([
+    ...Object.keys(liveData),
+    ...Object.keys(draftBase),
+    ...Object.keys(draftData),
+  ]);
+
+  keys.forEach((key) => {
+    if (currentContextFields.has(key)) return;
+    if (!areValuesEqual(draftData[key], draftBase[key])) {
+      merged[key] = draftData[key];
+    }
+  });
+
+  return merged;
+};
+
 export const extractTextFromTiptap = (doc: any): string => {
   if (!doc || doc.type !== 'doc') return '';
   let text = '';
