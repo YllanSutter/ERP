@@ -267,15 +267,15 @@ const ViewGrouping: React.FC<ViewGroupingProps> = ({
         <div className="space-y-2">
           <Select
             value={activeSelect}
-            onValueChange={(next) => setActiveSelects((previous) => {
-              const nextState = { ...previous, [depth + 1]: next };
+            onValueChange={(next) => {
+              const nextState = { ...activeSelects, [depth + 1]: next };
               Object.keys(nextState).forEach((key) => {
                 if (Number(key) > depth + 1) delete nextState[Number(key)];
               });
+              setActiveSelects(nextState);
               saveGroupingSelection(`erp:table:sub-select:${collectionId || 'unknown'}:${path}:${groups[depth + 1] || 'none'}`, next);
               saveGroupFieldSelection(collectionId || 'unknown', groups[depth + 1] || '', next);
-              return nextState;
-            })}
+            }}
           >
             <SelectTrigger className="mx-3 w-[calc(100%-1.5rem)] text-xs"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -419,15 +419,15 @@ const ViewGrouping: React.FC<ViewGroupingProps> = ({
           <div key={`group-select-${level.depth}`} className="w-40 shrink-0">
             <Select
               value={level.selectedId}
-              onValueChange={(next) => setActiveSelects((previous) => {
-                const nextState = { ...previous, [level.depth]: next };
+              onValueChange={(next) => {
+                const nextState = { ...activeSelects, [level.depth]: next };
                 Object.keys(nextState).forEach((key) => {
                   if (Number(key) > level.depth) delete nextState[Number(key)];
                 });
+                setActiveSelects(nextState);
                 saveGroupingSelection(rootSelectStorageKey, JSON.stringify(nextState));
                 saveGroupFieldSelection(collectionId || 'unknown', groups[level.depth] || '', next);
-                return nextState;
-              })}
+              }}
             >
               <SelectTrigger aria-label={level.property.name} className="h-9 w-full bg-transparent text-sm shadow-none"><SelectValue /></SelectTrigger>
               <SelectContent>

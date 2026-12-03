@@ -51,12 +51,18 @@ export function useGrouping(
   // Synchroniser quand la vue change (ou quand l'état persisté est fourni)
   useEffect(() => {
     if (!groupedStructure) {
-      setExpandedGroups(new Set());
+      setExpandedGroups((previous) => previous.size === 0 ? previous : new Set());
       return;
     }
     if (!Array.isArray(initialExpandedGroupPaths)) return;
     const allowed = new Set(allGroupPaths);
-    setExpandedGroups(new Set(initialExpandedGroupPaths.filter((p) => allowed.has(p))));
+    const nextPaths = initialExpandedGroupPaths.filter((path) => allowed.has(path));
+    setExpandedGroups((previous) => {
+      if (previous.size === nextPaths.length && nextPaths.every((path) => previous.has(path))) {
+        return previous;
+      }
+      return new Set(nextPaths);
+    });
   }, [groupedStructure, initialExpandedGroupPaths, allGroupPaths]);
 
   // Mettre à jour les groupes ouverts pour les nouveaux groupes uniquement
