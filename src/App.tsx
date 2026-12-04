@@ -957,12 +957,12 @@ const App = () => {
           ) : (
             <ViewShell>
               <ItemArchives key={currentCollection.id} collection={collections.find((entry) => entry.id === currentCollection.id) || currentCollection} canEdit={canEdit} onRestore={itemHooks.restoreItem} onDelete={itemHooks.permanentlyDeleteItem} />
-              <SteamBundles key={`${activeOrganizationId}:${currentCollection.id}`} organizationId={activeOrganizationId} collection={currentCollection} collections={collections} setCollections={setCollections} groupPath={steamGroupPath} view={activeViewConfig} groups={activeViewConfig?.groups || []} properties={orderedProperties} />
               <ViewToolbar
                 currentCollection={currentCollection}
                 currentViews={visibleViews}
                 currentViewConfig={activeViewConfig}
                 activeView={activeView}
+                steamBundleActions={<SteamBundles key={`${activeOrganizationId}:${currentCollection.id}`} organizationId={activeOrganizationId} collection={currentCollection} collections={collections} setCollections={setCollections} groupPath={steamGroupPath} view={activeViewConfig} groups={activeViewConfig?.groups || []} properties={orderedProperties} />}
                 relationFilter={effectiveRelationFilter}
                 activeCollection={activeCollection}
                 favorites={favorites}

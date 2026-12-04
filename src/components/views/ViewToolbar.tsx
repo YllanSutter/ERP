@@ -50,6 +50,7 @@ interface ViewToolbarProps {
   onOpenCollectionSettings: (collectionId: string, viewId?: string, section?: 'filters' | 'display') => void;
   onDuplicateView: (viewId: string) => void;
   onOpenItemFromSearch: (collection: any, item: any) => void;
+  steamBundleActions?: React.ReactNode;
 }
 
 const ViewToolbar: React.FC<ViewToolbarProps> = ({
@@ -72,6 +73,7 @@ const ViewToolbar: React.FC<ViewToolbarProps> = ({
   onDuplicateView,
   onOpenItemFromSearch,
   onOpenCollectionSettings,
+  steamBundleActions,
 }) => {
   const isLayout = currentViewConfig?.type === 'layout';
   // Hook de permission
@@ -123,6 +125,7 @@ const ViewToolbar: React.FC<ViewToolbarProps> = ({
 
       <div className="flex min-w-0 items-center gap-2 flex-wrap">
         <div role="group" aria-label="Réglages et filtres" className="flex shrink-0 items-center gap-0.5 rounded-lg border border-black/10 bg-black/[0.02] p-1 dark:border-white/10 dark:bg-white/[0.03]">
+        {steamBundleActions}
         <IconButton
           label="Réglages de la vue"
           onClick={() => currentCollection && onOpenCollectionSettings(currentCollection.id, currentViewConfig?.id || activeView || undefined)}

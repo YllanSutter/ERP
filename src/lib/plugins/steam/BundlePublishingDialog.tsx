@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useAuth } from '@/auth/AuthProvider';
 import { useCanEdit } from '@/lib/hooks/useCanEdit';
 import { pluginManager } from '@/lib/plugins';
@@ -7,8 +6,16 @@ import { getSteamBundleConfig } from './collectionRoles';
 import { bundleTitle } from './bundles';
 import { bundleRequest, STEAM_API } from './bundleApi';
 import { BundleGroupedList } from './BundleGroupedList';
+import {
+  SettingsBody,
+  SettingsHint,
+  SettingsSectionTitle,
+  SettingsSheet,
+} from '@/components/ui/settings-panel';
+import { Button } from '@/components/ui/button';
+import { ExternalLink, Globe, RefreshCw } from 'lucide-react';
 
-export function BundlePublishingDialog({ bundles, collections, scheme, bundleId, onClose }: any) {
+export function BundlePublishingContent({ bundles, collections, scheme, bundleId }: any) {
   const [own, setOwn] = useState<any[]>([]);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState('');
@@ -40,104 +47,133 @@ export function BundlePublishingDialog({ bundles, collections, scheme, bundleId,
       setBusy(false);
     }
   };
-  const button = 'rounded border px-3 py-2 text-sm hover:bg-neutral-500/10 disabled:opacity-50';
   const items = bundleId ? bundles.items.filter((b: any) => b.id === bundleId) : bundles.items;
   const renderItems = (rows: any[]) => (
-    <div>
+    <div className="space-y-2">
       {rows.map((b) => {
         const published = own.find((p) => p.bundle_id === b.id);
         return (
-          <div key={b.id} className="flex flex-wrap items-center gap-2 border-b py-3">
-            <span className="flex-1 font-medium">{bundleTitle(bundles, b)}</span>
-            <span className="text-xs text-neutral-500">
-              {published ? `Public · ${published.gameCount ?? 0} jeux partagés` : 'Privé'}
-              {published?.excludedGameCount > 0
-                ? ` · ${published.excludedGameCount} jeux sans identifiant exclus`
-                : ''}
-            </span>
-            <button
-              className={button}
-              disabled={busy}
-              onClick={() =>
-                void run(async () => {
-                  await bundleRequest(`bundles/${encodeURIComponent(b.id)}/publish`, {
-                    method: 'POST',
-                  });
-                })
-              }
-            >
-              {published ? 'Actualiser la publication' : 'Rendre public'}
-            </button>
-            {published && (
-              <>
-                <a
-                  className={button}
-                  href={`${STEAM_API}/public-bundles/${published.id}`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Lien public
-                </a>
-                <button
-                  className={button}
-                  disabled={busy}
-                  onClick={() =>
-                    void run(async () => {
-                      await bundleRequest(`bundles/publications/${published.id}`, {
-                        method: 'DELETE',
-                      });
-                    })
-                  }
-                >
-                  Rendre privé
-                </button>
-              </>
-            )}
-          </div>
+          <article key={b.id} className="space-y-3 rounded-lg border p-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="truncate font-medium">{bundleTitle(bundles, b)}</p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {published
+                    ? `${published.gameCount ?? 0} jeux partagés`
+                    : 'Ce bundle n’est pas encore public.'}
+                  {published?.excludedGameCount > 0
+                    ? ` · ${published.excludedGameCount} jeux sans identifiant exclus`
+                    : ''}
+                </p>
+              </div>
+              <span className="rounded-full bg-muted px-2 py-1 text-[11px] text-muted-foreground">
+                {published ? 'Public' : 'Privé'}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                size="sm"
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    await bundleRequest(`bundles/${encodeURIComponent(b.id)}/publish`, {
+                      method: 'POST',
+                    });
+                  })
+                }
+              >
+                {published && <RefreshCw size={14} />}
+                {published ? 'Actualiser' : 'Rendre public'}
+              </Button>
+              {published && (
+                <>
+                  <Button type="button" variant="outline" size="sm" asChild>
+                    <a
+                      href={`${STEAM_API}/public-bundles/${published.id}`}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <ExternalLink size={14} />
+                      Lien public
+                    </a>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() =>
+                      void run(async () => {
+                        await bundleRequest(`bundles/publications/${published.id}`, {
+                          method: 'DELETE',
+                        });
+                      })
+                    }
+                  >
+                    Rendre privé
+                  </Button>
+                </>
+              )}
+            </div>
+          </article>
         );
       })}
     </div>
   );
-  return createPortal(
-    <div className="fixed inset-0 bg-black/60 z-[300] flex items-center justify-center p-4">
-      <section
-        role="dialog"
-        aria-modal="true"
-        aria-label="Publier un bundle"
-        className="bg-white dark:bg-neutral-950 rounded-xl p-6 max-w-3xl w-full max-h-[85vh] overflow-y-auto space-y-4"
-      >
-        <div className="flex justify-between items-center gap-4">
-          <h2 className="text-lg font-semibold">Publier un bundle</h2>
-          <button className={button} onClick={onClose}>
-            Fermer
-          </button>
-        </div>
-        <p className="text-xs text-neutral-500">
-          La publication est actualisée automatiquement après les sauvegardes du bundle ou de ses
-          jeux. Vous pouvez aussi la mettre à jour ici. Seuls les jeux ayant un Steam App ID valide
-          sont partagés ; les autres restent dans votre collection. Les champs secrets et les autres
-          relations sont exclus.
+  return (
+    <div className="space-y-4">
+      <SettingsSectionTitle>Publications</SettingsSectionTitle>
+      <SettingsHint>
+        Les publications se mettent à jour après les sauvegardes du bundle ou de ses jeux. Seuls les
+        jeux avec un Steam App ID valide sont partagés ; les champs secrets et autres relations sont
+        exclus.
+      </SettingsHint>
+      {error && (
+        <p
+          role="alert"
+          className="rounded-md border border-destructive/30 bg-destructive/5 p-2 text-sm text-destructive"
+        >
+          {error}
         </p>
-        {error && (
-          <p role="alert" className="text-red-500">
-            {error}
-          </p>
-        )}
-        {bundleId ? (
-          renderItems(items)
-        ) : (
-          <BundleGroupedList
-            items={items}
-            bundles={bundles}
-            collections={collections}
-            scheme={scheme}
-            storageId={`steam-publish:${bundles.id}`}
-            renderItems={renderItems}
-          />
-        )}
-      </section>
-    </div>,
-    document.body,
+      )}
+      {busy && <p className="text-sm text-muted-foreground">Chargement des publications…</p>}
+      {bundleId ? (
+        renderItems(items)
+      ) : (
+        <BundleGroupedList
+          items={items}
+          bundles={bundles}
+          collections={collections}
+          scheme={scheme}
+          storageId={`steam-publish:${bundles.id}`}
+          renderItems={renderItems}
+        />
+      )}
+    </div>
+  );
+}
+
+export function BundlePublishingDialog({ bundles, collections, scheme, bundleId, onClose }: any) {
+  return (
+    <SettingsSheet
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title="Publier un bundle"
+      description="Gérer les publications publiques de vos bundles."
+      icon={Globe}
+    >
+      <SettingsBody>
+        <BundlePublishingContent
+          bundles={bundles}
+          collections={collections}
+          scheme={scheme}
+          bundleId={bundleId}
+        />
+      </SettingsBody>
+    </SettingsSheet>
   );
 }
 
@@ -157,13 +193,14 @@ export function SteamBundlePublishButton({ collection, item, collections }: any)
     return null;
   return (
     <>
-      <button
+      <Button
         type="button"
-        className="rounded border px-3 py-1.5 text-sm hover:bg-neutral-500/10"
+        variant="outline"
+        size="sm"
         onClick={() => setOpen(true)}
       >
         Publication du bundle
-      </button>
+      </Button>
       {open && (
         <BundlePublishingDialog
           key={activeOrganizationId}

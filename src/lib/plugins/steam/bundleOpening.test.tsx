@@ -2,6 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, expect, it, vi } from 'vitest';
 import { BundleGroupedList } from './BundleGroupedList';
+import { PublicBundleGamesTable } from './BundlePublicPreviewDialog';
 import { loadPublicBundles } from './bundleApi';
 import type { Collection } from '@/lib/types';
 
@@ -58,6 +59,21 @@ it('keeps an empty requested month instead of displaying bundles from another pe
   );
   expect(html).toContain('Aucun bundle pour cette sélection.');
   expect(html).not.toContain('ROW:');
+});
+
+it('renders public bundle games as a compact table with Steam artwork and App IDs', () => {
+  const html = renderToStaticMarkup(
+    <PublicBundleGamesTable
+      snapshot={{
+        gameProperties: [{ id: 'steam', name: 'Steam', type: 'steam' }],
+        games: [{ steam: { appid: 42, name: 'Portal' } }],
+      }}
+    />,
+  );
+  expect(html).toContain('<table');
+  expect(html).toContain('Portal');
+  expect(html).toContain('Steam App ID');
+  expect(html).toContain('42');
 });
 
 it('hydrates older catalogue summaries from public snapshots to avoid empty year/month groups', async () => {

@@ -25,6 +25,39 @@ export const bundleTitleProperty = (collection: Collection) =>
 export const bundleTitle = (collection: Collection, item: any) =>
   String(item[bundleTitleProperty(collection)?.id || 'name'] || item.name || 'Sans titre');
 
+const bundleDraftPropertyTypes = new Set([
+  'text',
+  'number',
+  'date',
+  'select',
+  'multiselect',
+  'multi_select',
+  'checkbox',
+  'relation',
+]);
+const isBundleDraftProperty = (property: Property, games: Collection) =>
+  bundleDraftPropertyTypes.has(property.type) &&
+  !property.isRelationLinkedColumn &&
+  property.relation?.targetCollectionId !== games.id;
+const hasBundleTemplateValue = (value: unknown) =>
+  value !== undefined &&
+  value !== null &&
+  value !== '' &&
+  (!Array.isArray(value) || value.length > 0);
+
+function getMatchingBundleTemplate(property: Property, values: Record<string, any>) {
+  const templates = Array.isArray(property.defaultTemplates) ? property.defaultTemplates : [];
+  const conditional = templates.find((template: any) => {
+    const sourceFieldId = template?.when?.fieldId;
+    if (!sourceFieldId) return false;
+    const sourceValue = values[sourceFieldId];
+    return Array.isArray(sourceValue)
+      ? sourceValue.includes(template.when.value)
+      : sourceValue === template.when.value;
+  });
+  return conditional || templates.find((template: any) => template?.isDefault || !template?.when?.fieldId);
+}
+
 export function bundleGroupPrefill(
   path: string,
   groups: string[],
@@ -39,36 +72,39 @@ export function bundleGroupPrefill(
     if (!value || value === '(vide)') return;
     const target = bundleGroupProperty(id, properties, games, bundles);
     if (target) {
-      values[target.id] = groupValueForBundle(target, value, parts);
+      if (target.type === 'date' && isBundleDraftProperty(target, games))
+        values[target.id] = groupValueForBundle(target, value, parts);
       return;
     }
-    // Grouping directly by Bundle also supplies its metadata through the parent relation.
     const parent = games.properties.find(
       (p) => p.id === id && p.type === 'relation' && p.relation?.targetCollectionId === bundles.id,
     );
     const existing = parent && bundles.items.find((item) => item.id === value);
     if (!existing) return;
     for (const field of bundles.properties) {
-      if (
-        field.id === bundleTitleProperty(bundles)?.id ||
-        ![
-          'text',
-          'number',
-          'date',
-          'select',
-          'multiselect',
-          'multi_select',
-          'checkbox',
-          'relation',
-        ].includes(field.type) ||
-        field.isRelationLinkedColumn ||
-        field.relation?.targetCollectionId === games.id
-      )
-        continue;
+      if (field.type !== 'date' || !isBundleDraftProperty(field, games)) continue;
       if (existing[field.id] !== undefined && values[field.id] === undefined)
         values[field.id] = existing[field.id];
     }
   });
+
+  for (let pass = 0; pass < 3; pass += 1) {
+    let changed = false;
+    for (const property of bundles.properties) {
+      if (
+        property.type === 'date' ||
+        !isBundleDraftProperty(property, games) ||
+        hasBundleTemplateValue(values[property.id])
+      )
+        continue;
+      const template = getMatchingBundleTemplate(property, values);
+      if (!template || !hasBundleTemplateValue(template.value)) continue;
+      values[property.id] = template.value;
+      changed = true;
+    }
+    if (!changed) break;
+  }
+
   return values;
 }
 

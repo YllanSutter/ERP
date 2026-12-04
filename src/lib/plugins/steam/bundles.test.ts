@@ -30,7 +30,7 @@ const collections: Collection[] = [
     name: 'Bundles',
     properties: [
       { id: 'title', name: 'Nom', type: 'text' },
-      { id: 'month', name: 'Mois', type: 'text' },
+      { id: 'month', name: 'Mois', type: 'date', dateGranularity: 'month' },
       { id: 'members', name: 'Jeux', type: 'relation', relation: { targetCollectionId: 'games' } },
     ],
     items: [],
@@ -63,7 +63,7 @@ describe('Steam bundles', () => {
         collections[0],
         collections[1],
       ),
-    ).toEqual({ month: 'Novembre' });
+    ).toEqual({ month: '2026-11-01' });
     expect(bundleGroupPrefill('(vide)', ['linked'], props, collections[0], collections[1])).toEqual(
       {},
     );

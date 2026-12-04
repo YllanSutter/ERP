@@ -28,6 +28,7 @@ interface EditablePropertyProps {
   property: any;
   value: any;
   onChange: (value: any) => void;
+  fullWidth?: boolean;
   size?: 'xs' |'sm' | 'md' | 'lg' | 'xl';
   isNameField?: boolean;
   onViewDetail?: () => void;
@@ -66,7 +67,8 @@ function SimpleInput({
   placeholder,
   ref,
   onFocus,
-  onClick
+  onClick,
+  fullWidth = false,
 }: { 
   type: string; 
   value: any; 
@@ -78,9 +80,9 @@ function SimpleInput({
   ref?: React.RefObject<HTMLInputElement>;
   onFocus?: React.FocusEventHandler<HTMLInputElement>;
   onClick?: React.MouseEventHandler<HTMLInputElement>;
+  fullWidth?: boolean;
 }) {
-  // Largeur dynamique en fonction du contenu (max 60ch)
-  // Pour les champs texte, largeur minimale plus grande
+  // Compact contexts size inputs to content; form layouts can opt into full width.
   let minLen = 20;
   if (type === 'number' || type === 'email' || type === 'tel') minLen = 12;
   const inputLength = (value && typeof value === 'string') ? Math.min(Math.max(value.length, minLen), 60) : minLen;
@@ -94,9 +96,10 @@ function SimpleInput({
       className={cn(
         "py-1 bg-transparent border border-transparent text-neutral-700 dark:text-white placeholder-neutral-600 focus:border-black/10 dark:focus:border-white/10 focus:outline-none transition-colors disabled:opacity-50 disabled:cursor-not-allowed",
         sizeClasses,
-        className
+        className,
+        fullWidth && 'w-full min-w-0 px-2',
       )}
-      style={{ width: `${inputLength}ch` }}
+      style={fullWidth ? undefined : { width: `${inputLength}ch` }}
       ref={ref}
       onFocus={onFocus}
       onClick={onClick}
@@ -128,12 +131,14 @@ const PasswordInput = ({
   sizeClasses,
   className,
   readOnly,
+  fullWidth = false,
 }: {
   value: any;
   onChange: (value: string) => void;
   sizeClasses: string;
   className?: string;
   readOnly?: boolean;
+  fullWidth?: boolean;
 }) => {
   const rawValue = value == null ? '' : String(value);
 
@@ -147,9 +152,10 @@ const PasswordInput = ({
       className={cn(
         'py-1 bg-transparent border border-transparent text-neutral-700 dark:text-white placeholder-neutral-600 focus:border-black/10 dark:focus:border-white/10 focus:outline-none transition-colors disabled:opacity-50 disabled:cursor-not-allowed',
         sizeClasses,
-        className
+        className,
+        fullWidth && 'w-full min-w-0',
       )}
-      style={{ width: `${Math.min(Math.max(rawValue.length, 20), 60)}ch` }}
+      style={fullWidth ? undefined : { width: `${Math.min(Math.max(rawValue.length, 20), 60)}ch` }}
     />
   );
 };
@@ -159,13 +165,15 @@ const UrlInput = ({
   onChange, 
   sizeClasses, 
   className, 
-  readOnly 
+  readOnly,
+  fullWidth = false,
 }: { 
   value: string; 
   onChange: (value: string) => void; 
   sizeClasses: string; 
   className?: string; 
-  readOnly?: boolean; 
+  readOnly?: boolean;
+  fullWidth?: boolean;
 }) => {
   const protocol = value.startsWith('http://') ? 'http://' : 'https://';
   const withoutProtocol = value.replace(/^https?:\/\//, '');
@@ -187,10 +195,11 @@ const UrlInput = ({
           onChange(inputVal ? `${nextProtocol}${inputVal.replace(/^https?:\/\//, '')}` : '');
         }}
         className={cn(
-          "flex-1 bg-transparent  text-neutral-700 dark:text-white px-0 py-0.5 focus:border-brand-500 focus:outline-none",
-          sizeClasses
+          "flex-1 min-w-0 bg-transparent text-neutral-700 dark:text-white px-0 py-0.5 focus:border-brand-500 focus:outline-none",
+          sizeClasses,
+          fullWidth && 'w-full',
         )}
-        style={{ width: `${urlLength}ch` }}
+        style={fullWidth ? undefined : { width: `${urlLength}ch` }}
         disabled={readOnly}
         placeholder="exemple.com"
       />
@@ -216,7 +225,8 @@ const NumberInput = ({
   className,
   readOnly,
   prefix,
-  suffix
+  suffix,
+  fullWidth = false,
 }: {
   value: any;
   onChange: (value: any) => void;
@@ -225,6 +235,7 @@ const NumberInput = ({
   readOnly?: boolean;
   prefix?: string;
   suffix?: string;
+  fullWidth?: boolean;
 }) => {
   const parseNumeric = (raw: any): number | null => {
     if (raw === null || raw === undefined || raw === '') return null;
@@ -243,7 +254,7 @@ const NumberInput = ({
   const inputLength = Math.min(Math.max(String(displayValue).length || 1, 10), 20);
 
   return (
-    <div className={cn('inline-flex items-center gap-1', className)}>
+    <div className={cn(fullWidth ? 'flex w-full min-w-0 items-center gap-1' : 'inline-flex items-center gap-1', className)}>
       {prefix ? (
         <span className="text-xs text-neutral-500 dark:text-neutral-400 select-none mr-0.5">{prefix}</span>
       ) : null}
@@ -260,9 +271,10 @@ const NumberInput = ({
         disabled={readOnly}
         className={cn(
           'px-2 py-1 bg-transparent border border-transparent text-neutral-700 dark:text-white placeholder-neutral-600 focus:border-black/10 dark:focus:border-white/10 focus:outline-none transition-colors disabled:opacity-50 disabled:cursor-not-allowed',
-          sizeClasses
+          sizeClasses,
+          fullWidth && 'min-w-0 flex-1',
         )}
-        style={{ width: `${inputLength}ch` }}
+        style={fullWidth ? undefined : { width: `${inputLength}ch` }}
         placeholder="0"
       />
       {suffix ? (
@@ -961,7 +973,8 @@ const EditableProperty: React.FC<EditablePropertyProps> = React.memo(({
   richTextPreviewLimit,
   compactDate = false,
   maxVisible,
-  editorTrigger
+  editorTrigger,
+  fullWidth = false,
 }) => {
   const sizeClasses = {
     xs: 'text-[10px] h-7',
@@ -984,7 +997,7 @@ const EditableProperty: React.FC<EditablePropertyProps> = React.memo(({
   if (['select', 'multi_select', 'multiselect'].includes(property.type)) {
     const ownerId = collection?.id || collections?.find((candidate: any) => candidate.properties?.includes(property))?.id || currentItem?.__collectionId;
     return <SelectPropertyField property={property} collectionId={ownerId} value={value} onChange={onChange}
-      readOnly={readOnly} className={className} sizeClass={sizeClasses} maxVisible={maxVisible} />;
+      readOnly={readOnly} className={cn(className, fullWidth && 'w-full min-w-0')} sizeClass={sizeClasses} maxVisible={maxVisible} />;
   }
 
   // Checkbox
@@ -994,7 +1007,7 @@ const EditableProperty: React.FC<EditablePropertyProps> = React.memo(({
   
   // Les secrets restent masqués pendant toute la saisie.
   if (property.type === 'password') {
-    return <PasswordInput value={value} onChange={onChange} sizeClasses={sizeClasses} className={className} readOnly={readOnly} />;
+    return <PasswordInput value={value} onChange={onChange} sizeClasses={sizeClasses} className={className} readOnly={readOnly} fullWidth={fullWidth} />;
   }
 
   // Date
@@ -1100,7 +1113,8 @@ const EditableProperty: React.FC<EditablePropertyProps> = React.memo(({
               "w-full px-2 py-1 bg-transparent border border-transparent text-left text-neutral-700 dark:text-white hover:border-black/10 dark:hover:border-white/10 rounded transition-colors flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed",
               sizeClasses,
               !value && "text-neutral-600",
-              className
+              className,
+              fullWidth && 'min-w-0',
             )}
           >
             <CalendarIcon size={14} className="opacity-50" />
@@ -1342,7 +1356,7 @@ const EditableProperty: React.FC<EditablePropertyProps> = React.memo(({
 
     if (!collections || !currentItem ) {
       return (
-        <div className={cn("flex items-center gap-2 justify-between", sizeClasses, className)}>
+        <div className={cn("flex items-center gap-2 justify-between", sizeClasses, className, fullWidth && 'w-full min-w-0')}>
           <LinkedItemsViewer
             isSourceMany={isSourceMany}
             value={value}
@@ -1371,7 +1385,7 @@ const EditableProperty: React.FC<EditablePropertyProps> = React.memo(({
         getItemLabel={getItemLabel}
         onRelationChange={onRelationChange ?? (() => {})}
         readOnly={readOnly}
-        className={className}
+        className={cn(className, fullWidth && 'w-full min-w-0')}
         size={size}
         onNavigateToCollection={onNavigateToCollection}
         onNavigateToRelatedItem={onNavigateToRelatedItem}
@@ -1429,17 +1443,18 @@ const EditableProperty: React.FC<EditablePropertyProps> = React.memo(({
         value={value}
         onChange={onChange}
         sizeClasses={sizeClasses}
-        className={className}
+        className={cn(className, fullWidth && 'w-full min-w-0')}
         readOnly={readOnly || isCalculated}
         prefix={property.numberPrefix}
         suffix={property.numberSuffix}
+        fullWidth={fullWidth}
       />
     );
   }
 
   // URL
   if (property.type === 'url') {
-    return <UrlInput value={value || ''} onChange={onChange} sizeClasses={sizeClasses} className={className} readOnly={readOnly} />;
+    return <UrlInput value={value || ''} onChange={onChange} sizeClasses={sizeClasses} className={className} readOnly={readOnly} fullWidth={fullWidth} />;
   }
 
   // Text inputs
@@ -1455,6 +1470,7 @@ const EditableProperty: React.FC<EditablePropertyProps> = React.memo(({
       className={className} 
       readOnly={readOnly}
       placeholder={value ? '' : '...'}
+      fullWidth={fullWidth}
     />
   );
 });

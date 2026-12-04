@@ -24,8 +24,44 @@ const bundles: Collection = {
     { id: 'name', name: 'Nom', type: 'text' },
     { id: 'year', name: 'Année', type: 'date', dateGranularity: 'year' },
     { id: 'month', name: 'Mois', type: 'date', dateGranularity: 'month' },
+    {
+      id: 'price',
+      name: 'Price',
+      type: 'number',
+      defaultTemplates: [
+        { id: 'price-default', when: { fieldId: '', value: '' }, value: 9.99 },
+      ],
+    },
+    {
+      id: 'quantity',
+      name: 'Quantité',
+      type: 'number',
+      defaultTemplates: [
+        { id: 'quantity-by-year', when: { fieldId: 'year', value: '2026-01-01' }, value: 1 },
+      ],
+    },
+    {
+      id: 'platform',
+      name: 'Platform',
+      type: 'select',
+      defaultTemplates: [
+        { id: 'platform-by-year', when: { fieldId: 'year', value: '2026-01-01' }, value: 'Steam' },
+      ],
+    },
+    { id: 'notes', name: 'Notes', type: 'text' },
   ],
-  items: [{ id: 'existing', name: 'Pack', year: '2026-01-01', month: '2026-10-01' }],
+  items: [
+    {
+      id: 'existing',
+      name: 'Pack',
+      year: '2026-01-01',
+      month: '2026-10-01',
+      price: 18.23,
+      quantity: 18,
+      platform: 'Humble',
+      notes: 'Existing metadata',
+    },
+  ],
 };
 const groups = ['parent__relcol__year', 'parent__relcol__month'];
 
@@ -35,13 +71,24 @@ describe('bundle parent relation and grouping', () => {
     expect(bundleGroupPrefill('2026/Octobre', groups, games.properties, games, bundles)).toEqual({
       year: '2026-01-01',
       month: '2026-10-01',
+      price: 9.99,
+      quantity: 1,
+      platform: 'Steam',
     });
   });
-  it('copies metadata when grouped directly by an existing bundle without copying its name', () => {
+  it('keeps only grouped dates and applies defaults when grouped directly by an existing bundle', () => {
     expect(bundleGroupPrefill('existing', ['parent'], games.properties, games, bundles)).toEqual({
       year: '2026-01-01',
       month: '2026-10-01',
+      price: 9.99,
+      quantity: 1,
+      platform: 'Steam',
     });
+  });
+  it('does not prefill non-date grouping fields', () => {
+    expect(bundleGroupPrefill('Humble', ['platform'], bundles.properties, bundles, bundles)).not.toHaveProperty(
+      'platform',
+    );
   });
   it('keeps group order and display modes when mapping game groups to bundle properties', () => {
     expect(
