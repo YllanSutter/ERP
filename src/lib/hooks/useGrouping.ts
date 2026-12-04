@@ -41,7 +41,7 @@ export function useGrouping(
   // Initialiser les groupes ouverts
   const [expandedGroups, setExpandedGroups] = useState<Set<string>>(() => {
     if (!groupedStructure) return new Set();
-    if (Array.isArray(initialExpandedGroupPaths) && initialExpandedGroupPaths.length > 0) {
+    if (Array.isArray(initialExpandedGroupPaths)) {
       const allowed = new Set(allGroupPaths);
       return new Set(initialExpandedGroupPaths.filter((p) => allowed.has(p)));
     }

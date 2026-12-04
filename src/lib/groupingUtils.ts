@@ -34,11 +34,11 @@ export function buildGroupStructure(
 
   const games = collections.find((collection) => collection.plugins?.steam?.role === 'games');
   const exchanges = steamExchanges(games);
+  type GroupPathState = { path: string; relationSelections: Record<string, string> };
 
   // Pour chaque item, construire son chemin de groupe
   items.forEach(item => {
-    // currentPaths : liste des chemins actifs (multiselect peut en créer plusieurs)
-    let currentPaths = [''];
+    let currentPaths: GroupPathState[] = [{ path: '', relationSelections: {} }];
     const groupItem = exchanges.root(item);
 
     for (let depth = 0; depth < groups.length; depth++) {
@@ -46,74 +46,103 @@ export function buildGroupStructure(
       const prop = properties.find((p: any) => p.id === groupId);
       if (!prop) continue;
 
-      const rawValue = (() => {
-        const linkedProp: any = prop as any;
-        if (!linkedProp?.isRelationLinkedColumn || !linkedProp?.sourceRelationPropertyId || !linkedProp?.sourceDisplayFieldId) {
-          return groupItem[groupId];
-        }
+      const linkedProp: any = prop as any;
+      const isRelationLinkedColumn = linkedProp?.isRelationLinkedColumn
+        && linkedProp?.sourceRelationPropertyId
+        && linkedProp?.sourceDisplayFieldId;
 
-        const relationValue = groupItem[linkedProp.sourceRelationPropertyId];
-        const relatedIds = normalizeRelationIds(relationValue);
-        if (!relatedIds.length) return null;
-
-        const sourceRelationProp: any = properties.find((p: any) => p.id === linkedProp.sourceRelationPropertyId);
-        const targetCollection = collections.find((c: any) => c.id === linkedProp.sourceTargetCollectionId)
-          || collections.find((c: any) => c.id === sourceRelationProp?.relation?.targetCollectionId);
-        const targetItems = targetCollection?.items || [];
-
-        const values = relatedIds
-          .map((id: string) => (targetItems as any[]).find((it: any) => it.id === id)?.[linkedProp.sourceDisplayFieldId])
-          .filter((v: any) => v !== undefined && v !== null && v !== '');
-
-        if (!values.length) return null;
-        if (linkedProp.type === 'multiselect' || linkedProp.type === 'multi_select') {
-          return values.flatMap((v: any) => Array.isArray(v) ? v : [v]);
-        }
-        if (linkedProp.type === 'checkbox') {
-          return values.some(Boolean);
-        }
-        return values[0];
-      })();
-
-      // Formater la valeur selon le type — multiselect produit plusieurs valeurs
-      let groupValues: string[];
-      if (prop.type === 'date' || (prop as any).dateGranularity) {
-        groupValues = [formatDateByGranularity(rawValue, (prop as any).dateGranularity)];
-      } else if (rawValue === null || rawValue === undefined || rawValue === '' || (Array.isArray(rawValue) && rawValue.length === 0)) {
-        groupValues = ['(vide)'];
-      } else if ((prop.type === 'multiselect' || (prop.type as string) === 'multi_select') && Array.isArray(rawValue)) {
-        groupValues = rawValue.map((v: any) => String(v));
-      } else {
-        groupValues = [String(rawValue)];
-      }
-
-      const nextPaths: string[] = [];
+      const nextPaths: GroupPathState[] = [];
+      const nextPathKeys = new Set<string>();
 
       for (const parentPath of currentPaths) {
-        for (const groupValue of groupValues) {
-          const currentPath = parentPath ? `${parentPath}/${groupValue}` : groupValue;
+        const relationPropertyId = isRelationLinkedColumn ? linkedProp.sourceRelationPropertyId : null;
+        const selectedRelationId = relationPropertyId
+          ? parentPath.relationSelections[relationPropertyId]
+          : undefined;
+        let valueOptions: Array<{ value: any; relationId?: string }>;
 
-          // Initialiser ce niveau de groupe s'il n'existe pas
-          if (!structure[currentPath]) {
-            structure[currentPath] = { itemIds: [], subGroups: [] };
+        if (!isRelationLinkedColumn) {
+          valueOptions = [{ value: groupItem[groupId] }];
+        } else {
+          const relatedIds = normalizeRelationIds(groupItem[relationPropertyId!]);
+          const sourceRelationProp: any = properties.find((p: any) => p.id === relationPropertyId);
+          const targetCollection = collections.find((c: any) => c.id === linkedProp.sourceTargetCollectionId)
+            || collections.find((c: any) => c.id === sourceRelationProp?.relation?.targetCollectionId);
+          const targetItems = targetCollection?.items || [];
+          const candidateIds = selectedRelationId ? [selectedRelationId] : relatedIds;
+          const relatedItems = candidateIds
+            .map((id: string) => ({ id, item: (targetItems as any[]).find((targetItem: any) => targetItem.id === id) }))
+            .filter(({ item }) => Boolean(item));
+
+          if (linkedProp.type === 'checkbox') {
+            const values = relatedItems
+              .map(({ item }) => item[linkedProp.sourceDisplayFieldId])
+              .filter((value: any) => value !== undefined && value !== null && value !== '');
+            valueOptions = [{ value: values.some(Boolean) }];
+          } else if (linkedProp.type === 'multiselect' || linkedProp.type === 'multi_select') {
+            valueOptions = relatedItems.flatMap(({ id, item }) => {
+              const value = item[linkedProp.sourceDisplayFieldId];
+              const values = Array.isArray(value) ? value : value == null ? [] : [value];
+              return values.length
+                ? values.map((entry: any) => ({ value: entry, relationId: id }))
+                : [{ value: null, relationId: id }];
+            });
+          } else {
+            valueOptions = relatedItems
+              .map(({ id, item }) => ({ value: item[linkedProp.sourceDisplayFieldId], relationId: id }))
+              .filter(({ value }) => value !== undefined && value !== null && value !== '');
           }
 
-          // Si c'est le dernier niveau de groupage, ajouter l'item
-          if (depth === groups.length - 1) {
-            if (!structure[currentPath].itemIds.includes(item.id)) {
+          if (!valueOptions.length) {
+            valueOptions = [{ value: null, relationId: selectedRelationId }];
+          }
+        }
+
+        for (const valueOption of valueOptions) {
+          let groupValues: string[];
+          const isMultiValue = (prop.type === 'multiselect' || (prop.type as string) === 'multi_select')
+            || (isRelationLinkedColumn && (linkedProp.type === 'multiselect' || linkedProp.type === 'multi_select'));
+          const rawValues = isMultiValue && Array.isArray(valueOption.value)
+            ? valueOption.value
+            : [valueOption.value];
+
+          if (prop.type === 'date' || (prop as any).dateGranularity) {
+            groupValues = Array.from(new Set(rawValues.map((value) => formatDateByGranularity(value, (prop as any).dateGranularity))));
+          } else if (rawValues.every((value) => value === null || value === undefined || value === '')) {
+            groupValues = ['(vide)'];
+          } else if (isMultiValue) {
+            groupValues = Array.from(new Set(rawValues.map((value: any) => String(value))));
+          } else {
+            groupValues = [String(rawValues[0])];
+          }
+
+          for (const groupValue of groupValues) {
+            const currentPath = parentPath.path ? `${parentPath.path}/${groupValue}` : groupValue;
+
+            if (!structure[currentPath]) {
+              structure[currentPath] = { itemIds: [], subGroups: [] };
+            }
+
+            if (depth === groups.length - 1 && !structure[currentPath].itemIds.includes(item.id)) {
               structure[currentPath].itemIds.push(item.id);
             }
-          }
 
-          // Enregistrer ce groupe comme sous-groupe de son parent
-          if (parentPath && !structure[parentPath].subGroups.includes(currentPath)) {
-            structure[parentPath].subGroups.push(currentPath);
-          } else if (!parentPath) {
-            rootGroups.add(currentPath.split('/')[0]);
-          }
+            if (parentPath.path && !structure[parentPath.path].subGroups.includes(currentPath)) {
+              structure[parentPath.path].subGroups.push(currentPath);
+            } else if (!parentPath.path) {
+              rootGroups.add(currentPath.split('/')[0]);
+            }
 
-          if (!nextPaths.includes(currentPath)) {
-            nextPaths.push(currentPath);
+            const relationSelections = { ...parentPath.relationSelections };
+            if (relationPropertyId && valueOption.relationId) {
+              relationSelections[relationPropertyId] = valueOption.relationId;
+            }
+            const nextPath: GroupPathState = { path: currentPath, relationSelections };
+            const nextPathKey = JSON.stringify(nextPath);
+            if (!nextPathKeys.has(nextPathKey)) {
+              nextPathKeys.add(nextPathKey);
+              nextPaths.push(nextPath);
+            }
           }
         }
       }

@@ -130,6 +130,12 @@ function buildGroupedTree(groupedSections: Array<any>) {
   return roots;
 }
 
+function getCollapsedGroupIds(rowsWithChildren: Set<string>, collapsedGroupIds: string[] = []) {
+  const savedCollapsed = new Set(collapsedGroupIds);
+  if (savedCollapsed.size === 0) return new Set(rowsWithChildren);
+  return new Set(Array.from(rowsWithChildren).filter((rowId) => savedCollapsed.has(rowId)));
+}
+
 function normalizeTotalType(rawType: string): string {
   if (typeof rawType !== 'string') return rawType;
   if (!rawType.startsWith('number-filter:')) return rawType;
@@ -516,7 +522,9 @@ const TotalsWidget: React.FC<TotalsWidgetProps> = ({
   const [activeLevelDepth, setActiveLevelDepth] = React.useState<'overview' | number>('overview');
   // Groupe sélectionné par profondeur : { 0: "2026", 1: "2026/2026-03", ... }
   const [selectedByDepth, setSelectedByDepth] = React.useState<Record<number, string | null>>({});
-  const [collapsedGroups, setCollapsedGroups] = React.useState<Set<string>>(() => new Set());
+  const [collapsedGroups, setCollapsedGroups] = React.useState<Set<string>>(
+    () => getCollapsedGroupIds(rowsWithChildren, normalizedPreferences.collapsedGroupIds)
+  );
   const [hiddenTotalFieldIds, setHiddenTotalFieldIds] = React.useState<string[]>(
     normalizedPreferences.hiddenFieldIds || []
   );
@@ -527,14 +535,6 @@ const TotalsWidget: React.FC<TotalsWidgetProps> = ({
   const lastAppliedPreferencesSignatureRef = React.useRef<string>('');
   const lastEmittedPreferencesSignatureRef = React.useRef<string>('');
 
-  React.useEffect(() => {
-    setCollapsedGroups((prev) => {
-      if (prev.size === rowsWithChildren.size && Array.from(prev).every((id) => rowsWithChildren.has(id))) {
-        return prev;
-      }
-      return new Set(rowsWithChildren);
-    });
-  }, [rowsWithChildren]);
   React.useEffect(() => {
     if (preferencesSignature === lastAppliedPreferencesSignatureRef.current) return;
     lastAppliedPreferencesSignatureRef.current = preferencesSignature;
@@ -578,14 +578,7 @@ const TotalsWidget: React.FC<TotalsWidgetProps> = ({
 
   React.useEffect(() => {
     setCollapsedGroups((prev) => {
-      const next = new Set<string>();
-      const savedCollapsed = new Set(normalizedPreferences.collapsedGroupIds || []);
-      rowsWithChildren.forEach((rowId) => {
-        if (savedCollapsed.has(rowId)) next.add(rowId);
-      });
-      if (savedCollapsed.size === 0) {
-        rowsWithChildren.forEach((rowId) => next.add(rowId));
-      }
+      const next = getCollapsedGroupIds(rowsWithChildren, normalizedPreferences.collapsedGroupIds);
       if (prev.size === next.size && Array.from(prev).every((id) => next.has(id))) return prev;
       return next;
     });

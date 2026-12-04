@@ -7,7 +7,7 @@ import {
 } from './bundleGrouping';
 import { bundleGroupPrefill } from './bundles';
 import { buildGroupStructure } from '@/lib/groupingUtils';
-import type { Collection } from '@/lib/types';
+import type { Collection, Property } from '@/lib/types';
 
 const games: Collection = {
   id: 'games',
@@ -132,6 +132,52 @@ describe('bundle parent relation and grouping', () => {
     const structure = buildGroupStructure([item], ['year', 'month'], bundles.properties);
     expect(structure?.structure['2026/Octobre'].itemIds).toEqual(['publication']);
     expect(item.publication).toBe(publicEntry);
+  });
+  it('places a game in every linked bundle date group after reimport', () => {
+    const linkedGroups: Property[] = [
+      {
+        id: 'parent__relcol__year',
+        name: 'Année liée',
+        type: 'date',
+        dateGranularity: 'year',
+        isRelationLinkedColumn: true,
+        sourceRelationPropertyId: 'parent',
+        sourceTargetCollectionId: 'bundles',
+        sourceDisplayFieldId: 'year',
+      },
+      {
+        id: 'parent__relcol__month',
+        name: 'Mois lié',
+        type: 'date',
+        dateGranularity: 'month',
+        isRelationLinkedColumn: true,
+        sourceRelationPropertyId: 'parent',
+        sourceTargetCollectionId: 'bundles',
+        sourceDisplayFieldId: 'month',
+      },
+    ];
+    const game = { id: 'game', parent: ['previous', 'reimported'] };
+    const bundleCollection = {
+      ...bundles,
+      items: [
+        { id: 'previous', year: '2025-01-01', month: '2026-06-01' },
+        { id: 'reimported', year: '2026-01-01', month: '2026-10-01' },
+      ],
+    };
+
+    const structure = buildGroupStructure(
+      [game],
+      linkedGroups.map((property) => property.id),
+      [games.properties[0], ...linkedGroups],
+      [games, bundleCollection],
+    );
+
+    expect(structure?.structure).toMatchObject({
+      '2025/Juin': { itemIds: ['game'] },
+      '2026/Octobre': { itemIds: ['game'] },
+    });
+    expect(structure?.structure).not.toHaveProperty('2025/Octobre');
+    expect(structure?.structure).not.toHaveProperty('2026/Juin');
   });
 });
 
